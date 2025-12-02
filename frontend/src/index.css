@@ -1,0 +1,296 @@
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* ===== ZEPHYR - ELECTRIC MOMENTUM - LIGHT MODE ===== */
+
+    /* Base Colors */
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+
+    /* Primary (Electric Blue) */
+    --primary: 217 91% 60%;
+    --primary-foreground: 0 0% 100%;
+
+    /* Secondary */
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+
+    /* Accent (Electric Violet - AI features) */
+    --accent: 262 83% 58%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Muted */
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 47%;
+
+    /* Card & Popover */
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+
+    /* Borders & Input */
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 217 91% 60%;
+
+    /* Functional Colors */
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* Priority Colors */
+    --priority-low: 142 76% 46%;
+    --priority-medium: 38 92% 50%;
+    --priority-high: 25 95% 53%;
+    --priority-urgent: 0 84% 60%;
+
+    /* AI Feature Colors */
+    --ai-primary: 262 83% 58%;
+    --ai-gradient-start: 262 90% 60%;
+    --ai-gradient-end: 217 91% 60%;
+
+    /* Premium Gradient */
+    --premium-start: 38 92% 50%;
+    --premium-end: 25 95% 53%;
+
+    /* Radius */
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    /* ===== ZEPHYR - ELECTRIC MOMENTUM - DARK MODE ===== */
+
+    /* Base Colors */
+    --background: 222 47% 7%;
+    --foreground: 210 40% 98%;
+
+    /* Primary (Electric Blue) */
+    --primary: 217 91% 65%;
+    --primary-foreground: 222 47% 11%;
+
+    /* Secondary */
+    --secondary: 217 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+
+    /* Accent (Electric Violet - AI features) */
+    --accent: 262 83% 65%;
+    --accent-foreground: 0 0% 100%;
+
+    /* Muted */
+    --muted: 217 33% 15%;
+    --muted-foreground: 215 20% 65%;
+
+    /* Card & Popover */
+    --card: 222 47% 10%;
+    --card-foreground: 210 40% 98%;
+    --popover: 222 47% 10%;
+    --popover-foreground: 210 40% 98%;
+
+    /* Borders & Input */
+    --border: 217 33% 20%;
+    --input: 217 33% 20%;
+    --ring: 217 91% 65%;
+
+    /* Functional Colors */
+    --destructive: 0 62% 50%;
+    --destructive-foreground: 0 0% 100%;
+
+    /* AI Feature Colors */
+    --ai-primary: 262 83% 65%;
+    --ai-gradient-start: 262 90% 65%;
+    --ai-gradient-end: 217 91% 65%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "rlig" 1, "calt" 1;
+  }
+}
+
+/* AI Feature Styling Utilities */
+@layer utilities {
+  .ai-gradient-border {
+    position: relative;
+    background: linear-gradient(hsl(var(--card)), hsl(var(--card))) padding-box,
+                linear-gradient(135deg, hsl(var(--ai-gradient-start)), hsl(var(--ai-gradient-end))) border-box;
+    border: 2px solid transparent;
+  }
+
+  .ai-gradient-bg {
+    background: linear-gradient(135deg,
+      hsl(var(--ai-gradient-start) / 0.1),
+      hsl(var(--ai-gradient-end) / 0.1)
+    );
+  }
+
+  .ai-badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full;
+    background: hsl(var(--ai-primary) / 0.15);
+    color: hsl(var(--ai-primary));
+  }
+
+  .dark .ai-badge {
+    background: hsl(var(--ai-primary) / 0.2);
+  }
+
+  /* Priority left-border indicators */
+  .priority-indicator-low {
+    border-left: 3px solid hsl(var(--priority-low));
+  }
+
+  .priority-indicator-medium {
+    border-left: 3px solid hsl(var(--priority-medium));
+  }
+
+  .priority-indicator-high {
+    border-left: 3px solid hsl(var(--priority-high));
+  }
+
+  .priority-indicator-urgent {
+    border-left: 3px solid hsl(var(--priority-urgent));
+  }
+
+  /* Premium badge styling */
+  .premium-badge {
+    @apply inline-flex items-center gap-1 px-2 py-0.5 text-xs font-semibold rounded-full text-white;
+    background: linear-gradient(135deg, hsl(var(--premium-start)), hsl(var(--premium-end)));
+  }
+
+  /* Premium gradient background */
+  .premium-gradient-bg {
+    background: linear-gradient(135deg,
+      hsl(var(--premium-start) / 0.1),
+      hsl(var(--premium-end) / 0.1)
+    );
+  }
+}
+
+/* Zephyr Animation Keyframes */
+@layer utilities {
+  @keyframes slide-in-right {
+    from {
+      transform: translateX(10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes slide-in-up {
+    from {
+      transform: translateY(10px);
+      opacity: 0;
+    }
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes bounce-in {
+    0% {
+      transform: scale(0.95);
+      opacity: 0;
+    }
+    60% {
+      transform: scale(1.02);
+    }
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: -200% 0;
+    }
+    100% {
+      background-position: 200% 0;
+    }
+  }
+
+  @keyframes wind-flow {
+    0%, 100% {
+      transform: translateX(0);
+    }
+    50% {
+      transform: translateX(3px);
+    }
+  }
+
+  @keyframes gradient-shift {
+    0%, 100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 100% 50%;
+    }
+  }
+
+  .animate-slide-in-right {
+    animation: slide-in-right 150ms ease-out;
+  }
+
+  .animate-slide-in-up {
+    animation: slide-in-up 150ms ease-out;
+  }
+
+  .animate-bounce-in {
+    animation: bounce-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .animate-wind {
+    animation: wind-flow 2s ease-in-out infinite;
+  }
+
+  .animate-shimmer {
+    animation: shimmer 2s linear infinite;
+    background-size: 200% 100%;
+  }
+
+  .animate-gradient {
+    animation: gradient-shift 3s ease infinite;
+    background-size: 200% 200%;
+  }
+
+  /* Press effect for buttons */
+  .press-effect:active {
+    transform: scale(0.98);
+  }
+
+  /* Zephyr wind logo animation */
+  .zephyr-logo {
+    @apply relative;
+  }
+
+  .zephyr-logo::after {
+    content: '';
+    @apply absolute inset-0 rounded-lg opacity-0 transition-opacity duration-150;
+    background: linear-gradient(135deg, hsl(var(--ai-gradient-start) / 0.3), hsl(var(--ai-gradient-end) / 0.3));
+  }
+
+  .zephyr-logo:hover::after {
+    opacity: 1;
+  }
+}

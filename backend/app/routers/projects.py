@@ -1,0 +1,601 @@
+"""Project Intelligence API endpoints."""
+
+import logging
+from typing import List, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy.orm import Session
+
+from app.auth.dependencies import get_current_active_user
+from app.database import get_db
+from app.models.project import ProjectStatus
+from app.models.project_chat import MessageRole
+from app.models.task import TaskStatus
+from app.models.user import User
+from app.schemas.project import (
+    ProjectCreate,
+    ProjectUpdate,
+    ProjectRead,
+    ProjectListRead,
+    ChatMessageCreate,
+    ChatMessageRead,
+    ChatResponse,
+    ChatHistoryRead,
+    ResearchReportRead,
+    RoadmapRead,
+    RoadmapUpdate,
+    RoadmapGenerateRequest,
+    TaskSuggestion,
+    TaskSuggestionRequest,
+    TaskSuggestionResponse,
+    CreateTasksRequest,
+    CreateTasksResponse,
+)
+from app.schemas.task import TaskRead
+from app.services import project_service
+from app.services.ai import get_configured_service
+from app.services.ai.prompts import (
+    PROJECT_CHAT_SYSTEM,
+    RESEARCH_REPORT_SYSTEM,
+    ROADMAP_GENERATION_SYSTEM,
+    CHAT_CONDENSATION_SYSTEM,
+    format_project_chat_prompt,
+    format_research_report_prompt,
+    format_roadmap_generation_prompt,
+    format_chat_condensation_prompt,
+)
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(prefix="/projects", tags=["Projects"])
+
+
+# =============================================================================
+# Project CRUD Endpoints
+# =============================================================================
+
+@router.post("/", response_model=ProjectRead, status_code=status.HTTP_201_CREATED)
+def create_project(
+    project: ProjectCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Create a new project."""
+    return project_service.create_project(db, project, current_user.id)
+
+
+@router.get("/", response_model=List[ProjectListRead])
+def list_projects(
+    skip: int = 0,
+    limit: int = 100,
+    status: Optional[ProjectStatus] = None,
+    include_archived: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get a list of projects for the current user."""
+    return project_service.get_projects(
+        db,
+        user_id=current_user.id,
+        skip=skip,
+        limit=limit,
+        status=status,
+        include_archived=include_archived,
+    )
+
+
+@router.get("/{project_id}", response_model=ProjectRead)
+def get_project(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get a single project by ID."""
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+    return project
+
+
+@router.put("/{project_id}", response_model=ProjectRead)
+def update_project(
+    project_id: int,
+    project: ProjectUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Update an existing project."""
+    updated_project = project_service.update_project(db, project_id, project, current_user.id)
+    if not updated_project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+    return updated_project
+
+
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_project(
+    project_id: int,
+    permanent: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Delete a project (soft delete by default, permanent if specified)."""
+    if permanent:
+        deleted = project_service.hard_delete_project(db, project_id, current_user.id)
+    else:
+        deleted = project_service.delete_project(db, project_id, current_user.id)
+
+    if not deleted:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+    return None
+
+
+# =============================================================================
+# Chat Endpoints
+# =============================================================================
+
+@router.get("/{project_id}/chat", response_model=ChatHistoryRead)
+def get_chat_history(
+    project_id: int,
+    include_condensed: bool = False,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get chat history for a project."""
+    # Verify project exists and belongs to user
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    messages = project_service.get_chat_messages(db, project_id, current_user.id, include_condensed)
+    condensed_count = sum(1 for m in messages if m.is_condensed) if include_condensed else 0
+
+    return ChatHistoryRead(
+        messages=[ChatMessageRead.model_validate(m) for m in messages],
+        condensed_count=condensed_count,
+    )
+
+
+@router.post("/{project_id}/chat", response_model=ChatResponse)
+async def send_chat_message(
+    project_id: int,
+    message: ChatMessageCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Send a message and get AI response."""
+    # Verify project exists
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    # Get AI service
+    ai_service = get_configured_service()
+    if not ai_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No AI provider is configured.",
+        )
+
+    # Save user message
+    user_msg = project_service.create_chat_message(
+        db, project_id, MessageRole.USER, message.content
+    )
+
+    # Get recent messages for context
+    recent_messages = project_service.get_chat_messages(db, project_id, current_user.id)
+    recent_text = "\n".join([
+        f"{m.role.value}: {m.content}"
+        for m in recent_messages[-10:]  # Last 10 messages
+    ])
+
+    # Format prompt
+    prompt = format_project_chat_prompt(
+        project_name=project.name,
+        project_description=project.description,
+        project_goals=project.goals,
+        context_summary=project.ai_context_summary,
+        recent_messages=recent_text,
+        user_message=message.content,
+    )
+
+    try:
+        # Get AI response
+        response = await ai_service.complete(
+            prompt=prompt,
+            system=PROJECT_CHAT_SYSTEM,
+            max_tokens=1000,
+        )
+
+        # Save assistant message (extract content from AIResponse)
+        assistant_msg = project_service.create_chat_message(
+            db, project_id, MessageRole.ASSISTANT, response.content
+        )
+
+        return ChatResponse(
+            user_message=ChatMessageRead.model_validate(user_msg),
+            assistant_message=ChatMessageRead.model_validate(assistant_msg),
+        )
+
+    except Exception as e:
+        logger.error(f"Chat error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to get AI response: {str(e)}",
+        )
+
+
+@router.post("/{project_id}/chat/condense", status_code=status.HTTP_200_OK)
+async def condense_chat_history(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Condense old chat messages into a summary."""
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    ai_service = get_configured_service()
+    if not ai_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No AI provider is configured.",
+        )
+
+    # Get all messages
+    messages = project_service.get_chat_messages(db, project_id, current_user.id)
+    if len(messages) <= 10:
+        return {"message": "Not enough messages to condense", "condensed_count": 0}
+
+    # Messages to condense (all except last 10)
+    to_condense = messages[:-10]
+    chat_text = "\n".join([f"{m.role.value}: {m.content}" for m in to_condense])
+
+    try:
+        # Generate summary
+        prompt = format_chat_condensation_prompt(chat_text)
+        response = await ai_service.complete(
+            prompt=prompt,
+            system=CHAT_CONDENSATION_SYSTEM,
+            max_tokens=500,
+        )
+        summary = response.content
+
+        # Update project context summary
+        project_service.update_project_context_summary(db, project_id, current_user.id, summary)
+
+        # Create summary message
+        summary_msg = project_service.create_chat_message(
+            db, project_id, MessageRole.SYSTEM,
+            f"[Context Summary]\n{summary}"
+        )
+
+        # Mark old messages as condensed
+        message_ids = [m.id for m in to_condense]
+        condensed_count = project_service.condense_chat_messages(
+            db, project_id, message_ids, summary_msg.id
+        )
+
+        return {"message": "Chat history condensed", "condensed_count": condensed_count}
+
+    except Exception as e:
+        logger.error(f"Condensation error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to condense chat: {str(e)}",
+        )
+
+
+@router.delete("/{project_id}/chat", status_code=status.HTTP_204_NO_CONTENT)
+def clear_chat_history(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Clear all chat history for a project."""
+    cleared = project_service.clear_chat_history(db, project_id, current_user.id)
+    if not cleared:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+    return None
+
+
+# =============================================================================
+# Research Report Endpoints
+# =============================================================================
+
+@router.post("/{project_id}/research", response_model=ResearchReportRead)
+async def generate_research_report(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Generate a research report from chat context."""
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    ai_service = get_configured_service()
+    if not ai_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No AI provider is configured.",
+        )
+
+    # Build context from chat history
+    messages = project_service.get_chat_messages(db, project_id, current_user.id)
+    context = "\n".join([f"{m.role.value}: {m.content}" for m in messages])
+
+    # Add existing context summary if available
+    if project.ai_context_summary:
+        context = f"Previous Summary:\n{project.ai_context_summary}\n\nRecent Chat:\n{context}"
+
+    prompt = format_research_report_prompt(
+        project_name=project.name,
+        project_goals=project.goals,
+        context=context,
+    )
+
+    try:
+        result = await ai_service.complete_json(
+            prompt=prompt,
+            system=RESEARCH_REPORT_SYSTEM,
+            max_tokens=2000,
+        )
+
+        if "error" in result:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"AI generation failed: {result['error']}",
+            )
+
+        # Save report to project
+        project_service.update_project_research_report(db, project_id, current_user.id, result)
+
+        from datetime import datetime
+        return ResearchReportRead(
+            project_id=project_id,
+            report=result,
+            generated_at=datetime.now(),
+        )
+
+    except Exception as e:
+        logger.error(f"Research report error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate research report: {str(e)}",
+        )
+
+
+@router.get("/{project_id}/research", response_model=ResearchReportRead)
+def get_research_report(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get the existing research report for a project."""
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    return ResearchReportRead(
+        project_id=project_id,
+        report=project.research_report,
+        generated_at=project.updated_at if project.research_report else None,
+    )
+
+
+# =============================================================================
+# Roadmap Endpoints
+# =============================================================================
+
+@router.post("/{project_id}/roadmap", response_model=RoadmapRead)
+async def generate_roadmap(
+    project_id: int,
+    request: RoadmapGenerateRequest = RoadmapGenerateRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Generate or regenerate a roadmap from project context."""
+    project = project_service.get_project(db, project_id, current_user.id)
+    if not project:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    # Check if roadmap already exists and regenerate not requested
+    existing_roadmap = project_service.get_roadmap(db, project_id, current_user.id)
+    if existing_roadmap and not request.regenerate:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Roadmap already exists. Set regenerate=true to replace it.",
+        )
+
+    ai_service = get_configured_service()
+    if not ai_service:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="No AI provider is configured.",
+        )
+
+    # Build context
+    context = project.ai_context_summary or ""
+    messages = project_service.get_chat_messages(db, project_id, current_user.id)
+    if messages:
+        recent_chat = "\n".join([f"{m.role.value}: {m.content}" for m in messages[-10:]])
+        context = f"{context}\n\nRecent Discussion:\n{recent_chat}"
+
+    # Research summary
+    research_summary = ""
+    if project.research_report:
+        research_summary = project.research_report.get("executive_summary", "")
+
+    prompt = format_roadmap_generation_prompt(
+        project_name=project.name,
+        project_goals=project.goals,
+        context=context,
+        research_summary=research_summary,
+    )
+
+    try:
+        result = await ai_service.complete_json(
+            prompt=prompt,
+            system=ROADMAP_GENERATION_SYSTEM,
+            max_tokens=3000,
+        )
+
+        if "error" in result:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"AI generation failed: {result['error']}",
+            )
+
+        # Create or update roadmap
+        roadmap = project_service.create_or_update_roadmap(
+            db,
+            project_id,
+            current_user.id,
+            phases=result.get("phases", []),
+            risks=result.get("risks", []),
+            dependencies=result.get("dependencies", []),
+            recommendations=result.get("recommendations"),
+        )
+
+        # Update project status to planning
+        if project.status == ProjectStatus.IDEATION:
+            project_service.update_project(
+                db, project_id,
+                ProjectUpdate(status=ProjectStatus.PLANNING),
+                current_user.id
+            )
+
+        return RoadmapRead.model_validate(roadmap)
+
+    except Exception as e:
+        logger.error(f"Roadmap generation error: {e}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Failed to generate roadmap: {str(e)}",
+        )
+
+
+@router.get("/{project_id}/roadmap", response_model=RoadmapRead)
+def get_roadmap(
+    project_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get the roadmap for a project."""
+    roadmap = project_service.get_roadmap(db, project_id, current_user.id)
+    if not roadmap:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Roadmap for project {project_id} not found",
+        )
+    return RoadmapRead.model_validate(roadmap)
+
+
+@router.put("/{project_id}/roadmap", response_model=RoadmapRead)
+def update_roadmap(
+    project_id: int,
+    update: RoadmapUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Manually update a roadmap."""
+    roadmap = project_service.update_roadmap(db, project_id, current_user.id, update)
+    if not roadmap:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Roadmap for project {project_id} not found",
+        )
+    return RoadmapRead.model_validate(roadmap)
+
+
+# =============================================================================
+# Task Suggestion Endpoints
+# =============================================================================
+
+@router.post("/{project_id}/suggest-tasks", response_model=TaskSuggestionResponse)
+def get_task_suggestions(
+    project_id: int,
+    request: TaskSuggestionRequest = TaskSuggestionRequest(),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get task suggestions from the roadmap."""
+    suggestions = project_service.get_task_suggestions_from_roadmap(
+        db,
+        project_id,
+        current_user.id,
+        phase_name=request.phase_name,
+        milestone_name=request.milestone_name,
+    )
+
+    return TaskSuggestionResponse(
+        suggestions=suggestions,
+        total_count=len(suggestions),
+    )
+
+
+@router.post("/{project_id}/create-tasks", response_model=CreateTasksResponse)
+def create_tasks_from_suggestions(
+    project_id: int,
+    request: CreateTasksRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Create tasks from approved suggestions."""
+    created_ids = project_service.create_tasks_from_suggestions(
+        db, project_id, current_user.id, request.tasks
+    )
+
+    if not created_ids and request.tasks:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Project with id {project_id} not found",
+        )
+
+    return CreateTasksResponse(
+        created_count=len(created_ids),
+        task_ids=created_ids,
+    )
+
+
+@router.get("/{project_id}/tasks", response_model=List[TaskRead])
+def get_project_tasks(
+    project_id: int,
+    status: Optional[TaskStatus] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Get all tasks linked to a project."""
+    tasks = project_service.get_project_tasks(db, project_id, current_user.id, status)
+    return tasks
