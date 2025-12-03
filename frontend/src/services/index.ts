@@ -1,5 +1,5 @@
 export { taskService } from "./taskService";
-export type { Task, TaskCreate, TaskUpdate, TaskStatus, TaskPriority } from "./taskService";
+export type { Task, TaskCreate, TaskUpdate, TaskStatus, TaskPriority, TaskSource, TaskWithProject } from "./taskService";
 export { meetingService } from "./meetingService";
 export type { Meeting, MeetingCreate, MeetingUpdate } from "./meetingService";
 export { journalService } from "./journalService";
@@ -24,6 +24,21 @@ export type {
   Dependency,
   TaskSuggestion,
   TaskSuggestionResponse,
+  // Command types
+  CommandType,
+  CommandStatus,
+  TaskPreview,
+  MeetingPreview,
+  JournalPreview,
+  PhasePreview,
+  MilestonePreview,
+  ResearchPreview,
+  CommandPreviewData,
+  ChatCommandResult,
+  EnhancedChatResponse,
+  CommandConfirmRequest,
+  CommandConfirmResponse,
+  PendingCommand,
 } from "./projectService";
 export { api, checkHealth, type HealthResponse } from "./api";
 export { StorageService, STORAGE_KEYS } from "./storageService";

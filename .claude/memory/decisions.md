@@ -228,6 +228,147 @@
 
 ---
 
+## ADR-014: Custom Plan Builder Architecture
+**Date:** 2025-12-03
+**Status:** Accepted
+**Context:** Users need more control over their daily planning beyond the quick AI-generated plans. The existing daily plan generation creates a complete plan automatically, but users want to:
+1. Select which tasks to include in their day
+2. Configure meeting preparation time
+3. Get AI suggestions while maintaining control
+4. Save successful plan patterns as reusable templates
+5. Consider their energy levels from journal entries
+
+**Decision:** Implement Custom Plan Builder as a 5-step interactive wizard with session-based state management:
+
+1. **Step 1: Context Analysis**
+   - Gather available tasks (TODO, IN_PROGRESS status)
+   - Get meetings for the selected date
+   - Extract journal context (mood, energy, themes)
+   - Analyze historical patterns (productive hours, completion rates)
+   - Generate AI recommendations
+
+2. **Step 2: Task Selection**
+   - Display AI-suggested tasks with reasoning
+   - Allow user to select/deselect tasks
+   - Show energy match indicators
+   - Provide task count recommendations
+
+3. **Step 3: Meeting & Schedule Configuration**
+   - Configure meeting prep time for each meeting
+   - Set work hours and break preferences
+   - Define focus block durations
+
+4. **Step 4: Plan Optimization**
+   - AI generates optimized schedule
+   - Task prioritization with reasoning
+   - Time block allocation
+   - Break scheduling
+   - Energy-aware recommendations
+
+5. **Step 5: Review & Save**
+   - Review final plan
+   - Option to save as template
+   - Template categorization by day type
+
+**Technical Implementation:**
+- **Backend:**
+  - `CustomPlanSession` model for wizard state (24-hour expiry)
+  - `PlanTemplate` model for reusable templates
+  - Session-based API endpoints for stateful wizard flow
+  - AI prompts for task suggestions and plan optimization
+
+- **Frontend:**
+  - `CustomPlanDrawer` as main wizard container (Sheet component)
+  - Step components for each wizard phase
+  - `customPlanStore` (Zustand with persistence)
+  - `useCustomPlanBuilder` hook for wizard management
+
+**Consequences:**
+- **Positive:**
+  - Users have full control over daily planning
+  - AI suggestions guide without forcing decisions
+  - Templates reduce repetitive planning
+  - Energy-aware planning promotes sustainable productivity
+  - Session state survives page refreshes (24-hour expiry)
+  - Better UX than single-shot plan generation
+
+- **Negative:**
+  - More complex than quick generation
+  - Requires multiple API calls (one per step)
+  - Session cleanup needed for expired sessions
+  - Template management adds database overhead
+
+- **Trade-offs:**
+  - Chose session-based over client-only state for cross-device support
+  - 24-hour expiry balances UX with resource usage
+  - 5 steps provides granularity without overwhelming users
+
+**Related Decisions:**
+- ADR-006: On-Demand AI Processing (applied to wizard steps)
+- ADR-013: Project Intelligence Feature Architecture (similar AI chat patterns)
+
+---
+
+## ADR-015: Global AI Loading System
+**Date:** 2025-12-03
+**Status:** Accepted
+**Context:** The application has multiple AI operations scattered across different pages and components. Users had no visibility into when AI operations were running, leading to confusion about app responsiveness. Different components implemented loading states independently, resulting in inconsistent UX.
+
+**Decision:** Implement a centralized Global AI Loading System with:
+
+1. **AILoadingIndicator Component**
+   - Floating badge in bottom-left corner
+   - Shows current AI operation with descriptive message
+   - Displays count when multiple operations queued
+   - Smooth fade-in/fade-out animations
+   - Auto-dismisses on operation completion
+
+2. **aiLoadingStore (Zustand)**
+   - Tracks active AI operations with unique IDs
+   - Operation types: parse-task, create-task, generate-plan, analyze-journal, generate-research, generate-roadmap, etc.
+   - Message mapping for user-friendly descriptions
+   - Selector hooks for fine-grained state access
+
+3. **useAIOperation Hook**
+   - Wraps React Query mutations
+   - Automatically registers operation on start
+   - Automatically deregisters on completion/error
+   - Provides operation tracking with custom messages
+
+**Technical Implementation:**
+```typescript
+// Usage example
+const mutation = useAIOperation(
+  useMutation({...}),
+  'generate-plan',
+  'Generating your daily plan...'
+);
+```
+
+**Consequences:**
+- **Positive:**
+  - Consistent loading UX across entire app
+  - Users always know when AI is working
+  - Queue visualization for concurrent operations
+  - Easy to add tracking to any AI operation
+  - Zero prop drilling (global store)
+  - Minimal code changes to existing components
+
+- **Negative:**
+  - Global state requires careful cleanup
+  - Potential for orphaned operations if errors not handled
+  - Additional component always rendered (minimal performance impact)
+
+- **Mitigations:**
+  - Hook handles cleanup automatically
+  - Store provides manual cleanup methods
+  - Indicator only renders when operations active
+
+**Related Decisions:**
+- ADR-002: State Management - React Query + Zustand (reused patterns)
+
+---
+
 ## Template for New Decisions
 
 ```markdown

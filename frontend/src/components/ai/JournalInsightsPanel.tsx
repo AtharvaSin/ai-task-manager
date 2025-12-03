@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAIOperation } from "@/hooks/useAIOperation";
 import {
   Sparkles,
   Loader2,
@@ -17,29 +18,11 @@ import { Badge } from "@/components/ui/badge";
 import { aiService, type JournalInsight } from "@/services/aiService";
 import type { Journal } from "@/services/journalService";
 import { cn } from "@/lib/utils";
+import { getMoodInfo } from "@/lib/constants";
 
 interface JournalInsightsPanelProps {
   journal: Journal;
   className?: string;
-}
-
-const moodLabels: Record<number, { label: string; color: string }> = {
-  1: { label: "Very Low", color: "bg-red-500" },
-  2: { label: "Low", color: "bg-orange-500" },
-  3: { label: "Below Average", color: "bg-yellow-500" },
-  4: { label: "Slightly Low", color: "bg-yellow-400" },
-  5: { label: "Neutral", color: "bg-gray-400" },
-  6: { label: "Slightly Positive", color: "bg-lime-400" },
-  7: { label: "Above Average", color: "bg-green-400" },
-  8: { label: "Good", color: "bg-green-500" },
-  9: { label: "Great", color: "bg-emerald-500" },
-  10: { label: "Excellent", color: "bg-emerald-600" },
-};
-
-function getMoodInfo(score: number | null) {
-  if (!score) return { label: "Unknown", color: "bg-gray-300" };
-  const roundedScore = Math.min(10, Math.max(1, Math.round(score)));
-  return moodLabels[roundedScore] || { label: "Neutral", color: "bg-gray-400" };
 }
 
 export function JournalInsightsPanel({ journal, className }: JournalInsightsPanelProps) {
@@ -58,8 +41,10 @@ export function JournalInsightsPanel({ journal, className }: JournalInsightsPane
     staleTime: 5 * 60 * 1000, // Cache for 5 minutes
   });
 
-  // Analyze journal mutation
-  const analyzeMutation = useMutation({
+  // Analyze journal mutation - uses global AI loading indicator
+  const analyzeMutation = useAIOperation({
+    type: "analyze-journal",
+    message: "Analyzing journal entry...",
     mutationFn: () =>
       aiService.analyzeJournal(journal.id, {
         include_context: true,
@@ -70,8 +55,10 @@ export function JournalInsightsPanel({ journal, className }: JournalInsightsPane
     },
   });
 
-  // Summarize journal mutation
-  const summarizeMutation = useMutation({
+  // Summarize journal mutation - uses global AI loading indicator
+  const summarizeMutation = useAIOperation({
+    type: "summarize-journal",
+    message: "Generating summary...",
     mutationFn: () => aiService.summarizeJournal(journal.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["journals"] });

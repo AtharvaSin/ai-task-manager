@@ -19,7 +19,7 @@ class MeetingBase(BaseModel):
 class MeetingCreate(MeetingBase):
     """Schema for creating a new meeting."""
 
-    pass
+    project_id: Optional[int] = None
 
 
 class MeetingUpdate(BaseModel):
@@ -30,6 +30,7 @@ class MeetingUpdate(BaseModel):
     datetime_end: Optional[datetime] = None
     location: Optional[str] = Field(None, max_length=255)
     notes: Optional[str] = None
+    project_id: Optional[int] = None
 
 
 class MeetingRead(MeetingBase):
@@ -38,5 +39,13 @@ class MeetingRead(MeetingBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    project_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
+
+
+class MeetingReadWithProject(MeetingRead):
+    """Schema for reading a meeting with project details."""
+
+    project_name: Optional[str] = None
+    project_color: Optional[str] = None

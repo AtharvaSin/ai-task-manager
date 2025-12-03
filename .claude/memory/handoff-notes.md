@@ -6,83 +6,150 @@ This file tracks work handoffs between agents for seamless coordination.
 
 ## Current Handoff
 
+### docs-agent -> devops-agent
+**Date:** 2025-12-03
+**Task:** v0.7.0 Deployment Preparation
+**Status:** Ready for Handoff
+
+**Objective:**
+Prepare the application for production deployment. All v0.6.0 features are complete and ready for deployment.
+
+**v0.6.0 Completed:**
+- Project Intelligence feature (backend + frontend)
+- Custom Plan Builder feature (backend + frontend)
+- Global AI Loading System
+- Research artifact management (multi-type support)
+- Roadmap generation and task suggestions
+- 5-step planning wizard with templates
+- Energy-aware planning integration
+
+**Frontend Complete (11 pages, 16+ components):**
+- DashboardPage, TasksPage, CalendarPage, JournalPage
+- PlannerPage with Custom Plan Builder
+- InsightsPage with Weekly Summary and Mood Trends
+- ProjectsPage with status filtering
+- ProjectDetailPage with Build/Research/Intelligence tabs
+- SettingsPage, AboutPage, Auth pages
+- AI components: AILoadingIndicator, SmartTaskInput, JournalInsightsPanel, DailyPlanCard, etc.
+- Planner components: CustomPlanDrawer, WizardStepIndicator, 5 step components
+- Project components: ResearchLibrary, ResearchDetailView
+
+**Backend Complete (15 models, 11 routers):**
+- All CRUD operations for tasks, meetings, journals
+- Project Intelligence APIs (chat, research, roadmap, task suggestions)
+- Custom Plan Builder APIs (initialize, suggest, optimize, finalize, templates)
+- AI provider integration (OpenAI, Gemini, Claude)
+- Authentication (JWT with refresh tokens)
+- Google integration (Calendar, Tasks)
+
+**Next Steps (devops-agent):**
+1. Configure Azure App Service for backend deployment
+2. Set up Azure PostgreSQL managed database
+3. Configure environment variables for production
+4. Set up CI/CD pipeline with Azure DevOps
+5. Implement rate limiting on API endpoints
+6. Add security headers (CORS, CSP, etc.)
+7. Configure health check endpoints for monitoring
+8. Set up logging and monitoring (Application Insights)
+9. Configure SSL/TLS certificates
+10. Create staging environment for testing
+
+**Deployment Considerations:**
+- All API endpoints require authentication
+- AI operations need API keys configured as environment variables
+- Google OAuth needs production redirect URIs
+- Redis recommended for session management in production
+- Consider CDN for frontend static assets
+
+**Files Ready for Review:**
+- Backend: All routers, services, models in `/backend/app/`
+- Frontend: All pages, components, services in `/frontend/src/`
+- Configuration: `.env.example` files need production values
+
+---
+
+## Previous Handoff
+
+### frontend-agent + backend-agent -> docs-agent
+**Date:** 2025-12-03
+**Task:** v0.6.0 Documentation Update
+**Status:** Complete
+
+**Objective:**
+Update all documentation to reflect completed v0.6.0 features.
+
+**Documentation Updated:**
+- `project-context.md` - Full implementation status
+- `api-contracts.md` - Added Custom Plan Builder API, updated Project API
+- `decisions.md` - Added ADR-014 for Custom Plan Builder
+- `docs-coverage.md` - Updated coverage assessment
+- `handoff-notes.md` - Updated handoff status
+
+---
+
+## Previous Handoff
+
 ### backend-agent -> frontend-agent
 **Date:** 2025-12-02
 **Task:** v0.6.0 Project Intelligence Feature - Frontend Implementation
-**Status:** 🔄 In Progress
+**Status:** Complete (2025-12-03)
 
 **Objective:**
 Build Project Hub UI to enable users to work on projects/ideas through AI-powered understanding, research reports, and roadmap generation.
 
 **Backend Completed:**
-- ✅ Project model with CRUD operations
-- ✅ ProjectChatMessage model for AI conversations
-- ✅ ProjectRoadmap model with phases, milestones, risks
-- ✅ Database migrations for all project tables
-- ✅ API endpoints for project CRUD
-- ✅ AI chat endpoint for project understanding
-- ✅ Research report generation endpoint
-- ✅ Roadmap generation and management endpoints
-- ✅ Task suggestion endpoint from roadmap
+- Project model with CRUD operations
+- ProjectChatMessage model for AI conversations
+- ProjectRoadmap model with phases, milestones, risks
+- Database migrations for all project tables
+- API endpoints for project CRUD
+- AI chat endpoint for project understanding
+- Research artifact management (multi-artifact support)
+- Roadmap generation and management endpoints
+- Task suggestion endpoint from roadmap
+- Task creation from suggestions
+- Phase-based task grouping
 
-**Frontend Pending:**
-- [ ] Project list page (`/app/projects`)
-- [ ] Project detail page (`/app/projects/{id}`)
-- [ ] Project creation modal/form
-- [ ] AI chat interface component
-- [ ] Research report display component
-- [ ] Roadmap visualization with timeline
-- [ ] Task suggestion interface
-- [ ] State management (React Query hooks for projects)
-- [ ] Integration with existing task/meeting creation flows
+**Frontend Completed:**
+- Project list page (`/app/projects`) with status filtering
+- Project detail page (`/app/projects/{id}`) with Build/Research/Intelligence tabs
+- Project creation modal/form
+- AI chat interface component
+- Research artifact library with filtering
+- Research detail view with formatted content
+- Roadmap visualization with phases and milestones
+- Task suggestions interface
+- State management (React Query + projectService)
+- Integration with existing task/meeting creation flows
 
-**API Endpoints Available:**
+**API Endpoints Used:**
 - `GET/POST /api/v1/projects` - List and create projects
 - `GET/PUT/DELETE /api/v1/projects/{id}` - Project operations
 - `POST /api/v1/projects/{id}/chat` - Chat with AI
 - `GET /api/v1/projects/{id}/chat` - Get chat history
-- `POST /api/v1/projects/{id}/research` - Generate research report
+- `POST /api/v1/projects/{id}/research/artifacts` - Generate research
+- `GET /api/v1/projects/{id}/research/artifacts` - List artifacts
 - `POST /api/v1/projects/{id}/roadmap` - Generate roadmap
 - `GET/PUT /api/v1/projects/{id}/roadmap` - Get/update roadmap
 - `POST /api/v1/projects/{id}/suggest-tasks` - Get task suggestions
+- `POST /api/v1/projects/{id}/create-tasks` - Create tasks
 
 **Architecture Decisions:**
 - ADR-013: Project Intelligence Feature Architecture
+- ADR-014: Custom Plan Builder Architecture
 
-**Files Created (Backend):**
-- `backend/app/models/project.py`
-- `backend/app/models/project_chat.py`
-- `backend/app/models/project_roadmap.py`
-- `backend/app/schemas/project.py`
-- `backend/app/routers/projects.py`
-- `backend/app/services/project_service.py`
-- Database migrations for project tables
-
-**Next Steps (Frontend):**
-1. Create project service client (`frontend/src/services/projectService.ts`)
-2. Create React Query hooks (`frontend/src/hooks/useProjects.ts`)
-3. Build project list page with grid/list view
-4. Implement project detail page with tabs (Overview, Chat, Research, Roadmap)
-5. Create AI chat interface with message history
-6. Build research report display with collapsible sections
-7. Implement roadmap timeline visualization (consider using a charting library)
-8. Add task suggestion interface with "Add to Schedule" functionality
-9. Update navigation to include Projects section
-10. Add command palette shortcuts for project creation
-
-**UI/UX Considerations:**
-- Use existing shadcn/ui components for consistency
-- Chat interface should feel conversational and intuitive
-- Roadmap timeline should be visual and interactive
-- Research reports should be well-structured and scannable
-- Task suggestions should integrate seamlessly with existing task creation
-
-**Important Notes:**
-- All API endpoints require authentication (JWT token)
-- AI operations may take 5-10 seconds (show loading states)
-- Roadmap can be quite large (implement pagination or infinite scroll)
-- Chat history should be preserved and easily navigable
-- Consider mobile responsiveness for all new components
+**Files Created (Frontend):**
+- `frontend/src/pages/ProjectsPage.tsx`
+- `frontend/src/pages/ProjectDetailPage.tsx`
+- `frontend/src/components/project/ResearchLibrary.tsx`
+- `frontend/src/components/project/ResearchDetailView.tsx`
+- `frontend/src/services/projectService.ts`
+- `frontend/src/components/planner/CustomPlanBuilder/*`
+- `frontend/src/components/ai/AILoadingIndicator.tsx`
+- `frontend/src/store/customPlanStore.ts`
+- `frontend/src/store/aiLoadingStore.ts`
+- `frontend/src/hooks/useCustomPlanBuilder.ts`
+- `frontend/src/hooks/useAIOperation.ts`
 
 ---
 
@@ -91,22 +158,22 @@ Build Project Hub UI to enable users to work on projects/ideas through AI-powere
 ### orchestrator-agent -> backend-agent + frontend-agent
 **Date:** 2025-12-01
 **Task:** v0.4.0 User Authentication System Implementation
-**Status:** ✅ Complete
+**Status:** Complete
 
 **Objective:**
 Implement complete user authentication system to replace DEFAULT_USER_ID and enable multi-user support with secure access control.
 
 **Completed:**
-- ✅ User model with password hashing (bcrypt)
-- ✅ JWT token utilities (access + refresh tokens)
-- ✅ Authentication endpoints (register, login, refresh, me)
-- ✅ Login and Register pages with form validation
-- ✅ AuthContext for global auth state management
-- ✅ Protected routes with authentication checks
-- ✅ Token storage in localStorage
-- ✅ Auth API service client
+- User model with password hashing (bcrypt)
+- JWT token utilities (access + refresh tokens)
+- Authentication endpoints (register, login, refresh, me)
+- Login and Register pages with form validation
+- AuthContext for global auth state management
+- Protected routes with authentication checks
+- Token storage in localStorage
+- Auth API service client
 
-**In Progress:**
+**In Progress (v0.7.0):**
 - [ ] User-scoped data migration (add user_id to all entities)
 - [ ] Protected API endpoints (require authentication)
 - [ ] Token refresh flow integration (auto-refresh on 401)
@@ -133,19 +200,6 @@ Implement complete user authentication system to replace DEFAULT_USER_ID and ena
 - `frontend/src/services/authService.ts`
 - `frontend/src/types/auth.ts`
 
-**Next Steps:**
-1. **Database Migration:** Add user_id foreign keys to tasks, meetings, journals, google_credentials tables
-2. **Backend Protection:** Add authentication dependencies to all API endpoints
-3. **Frontend Integration:** Update all API calls to include auth tokens
-4. **Token Refresh:** Implement automatic token refresh on 401 responses
-5. **Testing:** Verify authentication flow and protected routes
-
-**Important Notes:**
-- All existing data will need to be migrated or associated with a default user
-- Google OAuth integration needs to be updated to link with app users
-- Rate limiting should be added after authentication is complete
-- Security audit needed before production deployment
-
 ---
 
 ## Previous Handoff
@@ -153,7 +207,7 @@ Implement complete user authentication system to replace DEFAULT_USER_ID and ena
 ### frontend-agent -> All Agents
 **Date:** 2025-12-01
 **Task:** v0.3.5 Modal UX Improvements - Complete
-**Status:** ✅ Complete
+**Status:** Complete
 
 **v0.3.5 Completed:**
 - Command Palette with Cmd+K/Ctrl+K global shortcut
@@ -192,24 +246,6 @@ Implement complete user authentication system to replace DEFAULT_USER_ID and ena
 - ADR-010: Smart Defaults for Forms
 - ADR-011: Progressive Disclosure in Forms
 
-**Next Steps for v0.4.0 (devops-agent + backend-agent):**
-1. Implement user registration/login system
-2. Add JWT token authentication
-3. Replace DEFAULT_USER_ID with actual user context
-4. Move state tokens from memory to Redis
-5. Set up Azure App Service deployment
-6. Configure Azure PostgreSQL
-7. Add rate limiting and security headers
-8. Implement health check endpoints
-
-**Important Notes:**
-- **User authentication deferred:** Currently uses DEFAULT_USER_ID for all operations
-- **State tokens in memory:** Need Redis for production
-- **Google Cloud setup required:** Must create project, enable APIs, configure OAuth consent
-- **Database migrations needed:** Run Alembic migrations for new models
-- **UX is keyboard-first:** All features accessible via keyboard shortcuts
-- **Draft auto-save:** Forms preserve state in localStorage to prevent data loss
-
 ---
 
 ## Previous Handoff
@@ -217,7 +253,7 @@ Implement complete user authentication system to replace DEFAULT_USER_ID and ena
 ### backend-agent + frontend-agent -> orchestrator-agent
 **Date:** 2025-12-01
 **Task:** v0.2.0 AI Intelligence Layer Complete
-**Status:** ✅ Complete
+**Status:** Complete
 
 **Completed:**
 - Multi-provider AI architecture (OpenAI, Gemini, Claude)
@@ -294,10 +330,12 @@ Implement complete user authentication system to replace DEFAULT_USER_ID and ena
 
 | Date | From | To | Task | Status |
 |------|------|-----|------|--------|
-| 2025-12-02 | backend | frontend | v0.6.0 Project Intelligence UI | 🔄 In Progress |
-| 2025-12-01 | orchestrator | backend+frontend | v0.4.0 Authentication | ✅ Complete |
-| 2025-12-01 | frontend | - | v0.3.5 Modal UX Improvements | ✅ Complete |
-| 2025-12-01 | integrations+frontend | - | v0.3.0 Google Integration | ✅ Complete |
-| 2025-12-01 | backend+frontend | orchestrator | v0.2.0 AI Intelligence | ✅ Complete |
-| 2024-11-30 | all | orchestrator | v0.1.0 Foundation | ✅ Complete |
-| 2024-11-30 | orchestrator | all | Foundation setup | ✅ Complete |
+| 2025-12-03 | docs | devops | v0.7.0 Deployment Prep | Ready |
+| 2025-12-03 | frontend+backend | docs | v0.6.0 Documentation | Complete |
+| 2025-12-02 | backend | frontend | v0.6.0 Project Intelligence UI | Complete |
+| 2025-12-01 | orchestrator | backend+frontend | v0.4.0 Authentication | Complete |
+| 2025-12-01 | frontend | - | v0.3.5 Modal UX Improvements | Complete |
+| 2025-12-01 | integrations+frontend | - | v0.3.0 Google Integration | Complete |
+| 2025-12-01 | backend+frontend | orchestrator | v0.2.0 AI Intelligence | Complete |
+| 2024-11-30 | all | orchestrator | v0.1.0 Foundation | Complete |
+| 2024-11-30 | orchestrator | all | Foundation setup | Complete |

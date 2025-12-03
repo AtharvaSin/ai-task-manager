@@ -20,6 +20,8 @@ from app.services.ai.prompts import (
     format_task_parsing_prompt,
 )
 from app.services.auto_sync_service import sync_task_to_google, delete_task_from_google
+from app.utils.http_helpers import raise_not_found
+from app.utils.enums import priority_to_enum
 
 logger = logging.getLogger(__name__)
 
@@ -51,10 +53,7 @@ def get_task(task_id: int, db: Session = Depends(get_db)):
     """Get a single task by ID."""
     task = task_service.get_task(db, task_id)
     if not task:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Task with id {task_id} not found",
-        )
+        raise_not_found("Task", task_id)
     return task
 
 
@@ -63,10 +62,7 @@ def update_task(task_id: int, task: TaskUpdate, db: Session = Depends(get_db)):
     """Update an existing task."""
     updated_task = task_service.update_task(db, task_id, task)
     if not updated_task:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Task with id {task_id} not found",
-        )
+        raise_not_found("Task", task_id)
     # Auto-sync to Google Tasks (non-blocking)
     sync_task_to_google(db, updated_task)
     return updated_task
@@ -79,10 +75,7 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
     delete_task_from_google(db, task_id)
     deleted = task_service.delete_task(db, task_id)
     if not deleted:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Task with id {task_id} not found",
-        )
+        raise_not_found("Task", task_id)
     return None
 
 
@@ -91,15 +84,7 @@ def delete_task(task_id: int, db: Session = Depends(get_db)):
 # =============================================================================
 
 
-def _priority_to_enum(priority_str: str) -> TaskPriority:
-    """Convert priority string to enum."""
-    priority_map = {
-        "low": TaskPriority.LOW,
-        "medium": TaskPriority.MEDIUM,
-        "high": TaskPriority.HIGH,
-        "urgent": TaskPriority.URGENT,
-    }
-    return priority_map.get(priority_str.lower(), TaskPriority.MEDIUM)
+# Note: Using priority_to_enum from app.utils.enums
 
 
 @router.post("/from-text", response_model=TaskRead, status_code=status.HTTP_201_CREATED)
@@ -146,7 +131,7 @@ async def create_task_from_text(request: ParseTaskRequest, db: Session = Depends
             title=result.get("title", request.text[:100]),
             description=result.get("description"),
             due_date=due_date,
-            priority=_priority_to_enum(result.get("priority", "medium")),
+            priority=priority_to_enum(result.get("priority", "medium")),
             status=TaskStatus.TODO,
         )
 
@@ -217,7 +202,7 @@ async def create_tasks_from_text_bulk(
                 title=parsed.get("title", "Untitled Task"),
                 description=parsed.get("description"),
                 due_date=due_date,
-                priority=_priority_to_enum(parsed.get("priority", "medium")),
+                priority=priority_to_enum(parsed.get("priority", "medium")),
                 status=TaskStatus.TODO,
             )
 

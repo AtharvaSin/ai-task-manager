@@ -364,6 +364,151 @@ Respond with JSON in this exact format:
 }}"""
 
 
+# Type-Specific Research Prompts
+COMPETITOR_RESEARCH_PROMPT = """Perform a competitor analysis for this project.
+
+Project: {project_name}
+Goals: {project_goals}
+Context from conversation: {context}
+
+Generate a competitive analysis report with:
+1. executive_summary: Overview of the competitive landscape
+2. competitors: List of competitors with analysis (name, strengths, weaknesses, market_position)
+3. market_gaps: Opportunities not being addressed by competitors
+4. competitive_advantages: Our potential advantages
+5. threats: Competitive threats to be aware of
+6. key_concepts: Important industry terminology
+7. challenges: Competitive challenges with mitigation strategies
+8. success_metrics: How to measure competitive success
+
+Respond with JSON:
+{{
+    "executive_summary": "string",
+    "competitors": [
+        {{
+            "name": "string",
+            "description": "string",
+            "strengths": ["string"],
+            "weaknesses": ["string"],
+            "market_position": "leader|challenger|niche"
+        }}
+    ],
+    "market_gaps": ["string"],
+    "competitive_advantages": ["string"],
+    "threats": ["string"],
+    "key_concepts": [{{"term": "string", "explanation": "string"}}],
+    "challenges": [{{"challenge": "string", "mitigation": "string"}}],
+    "success_metrics": ["string"]
+}}"""
+
+
+MARKET_RESEARCH_PROMPT = """Perform market research for this project.
+
+Project: {project_name}
+Goals: {project_goals}
+Context from conversation: {context}
+
+Generate a market research report with:
+1. executive_summary: Overview of the market opportunity
+2. market_size: Estimated market size and growth potential
+3. target_segments: Target customer segments with characteristics
+4. trends: Current market trends
+5. opportunities: Market opportunities to pursue
+6. risks: Market risks to consider
+7. key_concepts: Important market terminology
+8. challenges: Market challenges with mitigation strategies
+9. success_metrics: How to measure market success
+
+Respond with JSON:
+{{
+    "executive_summary": "string",
+    "market_size": {{
+        "description": "string",
+        "growth_potential": "high|medium|low"
+    }},
+    "target_segments": [
+        {{
+            "name": "string",
+            "description": "string",
+            "needs": ["string"],
+            "size": "large|medium|small"
+        }}
+    ],
+    "trends": ["string"],
+    "opportunities": ["string"],
+    "risks": ["string"],
+    "key_concepts": [{{"term": "string", "explanation": "string"}}],
+    "challenges": [{{"challenge": "string", "mitigation": "string"}}],
+    "success_metrics": ["string"]
+}}"""
+
+
+TECHNICAL_RESEARCH_PROMPT = """Perform technical research for this project.
+
+Project: {project_name}
+Goals: {project_goals}
+Context from conversation: {context}
+
+Generate a technical research report with:
+1. executive_summary: Overview of technical requirements and approach
+2. architecture_patterns: Recommended architectural patterns
+3. technology_stack: Recommended technologies with rationale
+4. scalability: Scalability considerations
+5. security: Security considerations
+6. integrations: Required integrations and APIs
+7. key_concepts: Important technical terminology
+8. challenges: Technical challenges with mitigation strategies
+9. prerequisites: Technical prerequisites and dependencies
+10. success_metrics: How to measure technical success
+
+Respond with JSON:
+{{
+    "executive_summary": "string",
+    "architecture_patterns": [
+        {{
+            "name": "string",
+            "description": "string",
+            "rationale": "string"
+        }}
+    ],
+    "technology_stack": [
+        {{
+            "category": "string",
+            "technology": "string",
+            "rationale": "string"
+        }}
+    ],
+    "scalability": {{
+        "considerations": ["string"],
+        "recommendations": ["string"]
+    }},
+    "security": {{
+        "considerations": ["string"],
+        "recommendations": ["string"]
+    }},
+    "integrations": [
+        {{
+            "name": "string",
+            "purpose": "string",
+            "complexity": "high|medium|low"
+        }}
+    ],
+    "key_concepts": [{{"term": "string", "explanation": "string"}}],
+    "challenges": [{{"challenge": "string", "mitigation": "string"}}],
+    "prerequisites": ["string"],
+    "success_metrics": ["string"]
+}}"""
+
+
+# Research Type to Prompt Mapping
+RESEARCH_TYPE_PROMPTS = {
+    "general": RESEARCH_REPORT_PROMPT,
+    "competitor": COMPETITOR_RESEARCH_PROMPT,
+    "market": MARKET_RESEARCH_PROMPT,
+    "technical": TECHNICAL_RESEARCH_PROMPT,
+}
+
+
 # Roadmap Generation Prompt - Execution planning
 ROADMAP_GENERATION_SYSTEM = """You are a project planning assistant. Create structured, actionable roadmaps that help users execute their projects systematically.
 
@@ -480,9 +625,20 @@ def format_research_report_prompt(
     project_name: str,
     project_goals: str,
     context: str,
+    research_type: str = "general",
 ) -> str:
-    """Format the research report generation prompt."""
-    return RESEARCH_REPORT_PROMPT.format(
+    """Format the research report generation prompt.
+
+    Args:
+        project_name: Name of the project
+        project_goals: Project goals description
+        context: Conversation context
+        research_type: Type of research (general, competitor, market, technical)
+    """
+    # Get the appropriate prompt template based on research type
+    prompt_template = RESEARCH_TYPE_PROMPTS.get(research_type, RESEARCH_REPORT_PROMPT)
+
+    return prompt_template.format(
         project_name=project_name or "Untitled Project",
         project_goals=project_goals or "No goals specified",
         context=context or "No context available",
@@ -507,3 +663,396 @@ def format_roadmap_generation_prompt(
 def format_chat_condensation_prompt(chat_messages: str) -> str:
     """Format the chat condensation prompt."""
     return CHAT_CONDENSATION_PROMPT.format(chat_messages=chat_messages)
+
+
+# =============================================================================
+# Custom Plan Builder Prompts
+# =============================================================================
+
+# Task Suggestion Prompt - Generate suggestions with reasoning
+TASK_SUGGESTION_SYSTEM = """You are a productivity planning assistant analyzing tasks for daily planning.
+Your job is to suggest which tasks should be completed today and explain WHY for each suggestion.
+
+Consider these factors in priority order:
+1. Task priority and due dates (urgency)
+2. User's current energy/mood patterns (if provided)
+3. Meeting schedule and available time blocks
+4. Task complexity and estimated effort
+5. Dependencies and logical task ordering
+
+Always provide clear, concise reasoning for each suggestion.
+Always respond with valid JSON only."""
+
+TASK_SUGGESTION_PROMPT = """Analyze these tasks for planning on {date}.
+
+Available Tasks:
+{tasks_json}
+
+Today's Schedule:
+- Meetings: {meetings_json}
+- Available work hours: {work_start} to {work_end}
+- Peak energy time: {peak_energy_time}
+
+{energy_context}
+
+For each task, determine:
+1. suggested: Should it be completed today? (true/false)
+2. reasoning: Why or why not? (1-2 sentences)
+3. suggested_time_slot: Best time if suggested (morning/midday/afternoon/evening)
+4. energy_match: Does this task match expected energy? (high/medium/low)
+5. priority_score: Normalized score 0.0-1.0 for sorting
+
+Also provide:
+- workload_assessment: "light" (1-3 tasks), "moderate" (4-6 tasks), or "heavy" (7+ tasks)
+- energy_recommendation: Advice based on energy patterns (if energy context provided)
+- warnings: Any concerns about the day's planning
+
+Respond with JSON:
+{{
+    "suggestions": [
+        {{
+            "task_id": 1,
+            "suggested": true,
+            "reasoning": "Due tomorrow and high priority. Best tackled during morning peak energy.",
+            "suggested_time_slot": "morning",
+            "energy_match": "high",
+            "priority_score": 0.95
+        }}
+    ],
+    "workload_assessment": "moderate",
+    "energy_recommendation": "Based on your recent entries, energy is expected to be high in the morning. Front-load complex tasks.",
+    "warnings": ["Heavy meeting day - consider limiting to 3-4 focus tasks"]
+}}"""
+
+TASK_SUGGESTION_ENERGY_CONTEXT = """User Energy Context (from recent journal entries):
+- Recent mood average: {mood_average}/10
+- Energy trend: {energy_trend}
+- Detected themes: {themes}
+- Workload recommendation: {workload_recommendation}
+
+IMPORTANT: Adjust your suggestions based on this energy context. If mood/energy is low, recommend fewer and simpler tasks."""
+
+TASK_SUGGESTION_NO_ENERGY = """No energy context available - base suggestions on task priorities and due dates."""
+
+
+# Plan Optimization Prompt - Generate optimized schedule
+PLAN_OPTIMIZATION_SYSTEM = """You are a schedule optimization assistant.
+Given user's task selections and meetings, create an optimized daily plan that maximizes productivity while maintaining well-being.
+
+Optimization goals (in priority order):
+1. Respect fixed meeting times
+2. Add prep time before important meetings
+3. Align high-energy tasks with peak energy times
+4. Include appropriate breaks (every 90-120 minutes)
+5. Add buffer time between activities
+6. Group similar tasks when beneficial
+7. Ensure realistic time allocations
+
+Always respond with valid JSON only."""
+
+PLAN_OPTIMIZATION_PROMPT = """Create an optimized daily plan for {date}.
+
+Selected Tasks:
+{selected_tasks}
+
+Meetings (fixed times):
+{meetings}
+
+User Preferences:
+- Work hours: {work_start} to {work_end}
+- Peak energy time: {peak_energy}
+- Preferred break duration: {break_duration} minutes
+
+{context_summary}
+
+Generate an optimized plan with:
+1. task_priorities: Ordered list of task IDs with priority_order (1 = first) and reasoning
+2. time_blocks: Specific time allocations with start, end, activity, task_ids, energy_level, is_break, is_meeting
+3. breaks: Strategic break placements with time, duration, and suggested activity
+4. energy_recommendations: Personalized advice for the day
+5. focus_areas: Top 2-3 areas to focus on
+6. optimization_notes: Explain key optimization decisions made
+
+Respond with JSON:
+{{
+    "task_priorities": [
+        {{
+            "task_id": 1,
+            "priority_order": 1,
+            "reasoning": "Critical deadline, high complexity - scheduled during peak energy"
+        }}
+    ],
+    "time_blocks": [
+        {{
+            "start": "09:00",
+            "end": "10:30",
+            "activity": "Deep Work: Project Report",
+            "task_ids": [1],
+            "energy_level": "high",
+            "is_break": false,
+            "is_meeting": false
+        }},
+        {{
+            "start": "10:30",
+            "end": "10:45",
+            "activity": "Short break",
+            "task_ids": [],
+            "energy_level": "low",
+            "is_break": true,
+            "is_meeting": false
+        }}
+    ],
+    "breaks": [
+        {{
+            "time": "10:30",
+            "duration_minutes": 15,
+            "activity": "Short walk or stretching"
+        }}
+    ],
+    "energy_recommendations": "Your peak energy is in the morning. The most complex task has been scheduled first. Consider a longer break after the client call to recharge.",
+    "focus_areas": ["Project delivery", "Team communication"],
+    "optimization_notes": [
+        "Scheduled complex report during peak energy window (09:00-10:30)",
+        "Added 15-minute buffer before client call for preparation",
+        "Grouped admin tasks in the afternoon when energy typically dips"
+    ]
+}}"""
+
+PLAN_OPTIMIZATION_CONTEXT = """Additional Context:
+{context}"""
+
+
+def format_task_suggestion_prompt(
+    date: str,
+    tasks_json: str,
+    meetings_json: str,
+    work_start: str = "09:00",
+    work_end: str = "17:00",
+    peak_energy_time: str = "10:00",
+    energy_context: dict = None,
+) -> str:
+    """Format the task suggestion prompt with optional energy context."""
+    if energy_context:
+        energy_section = TASK_SUGGESTION_ENERGY_CONTEXT.format(
+            mood_average=energy_context.get("mood_average", "N/A"),
+            energy_trend=energy_context.get("energy_trend", "unknown"),
+            themes=", ".join(energy_context.get("themes", [])) or "None detected",
+            workload_recommendation=energy_context.get("workload_recommendation", "standard"),
+        )
+    else:
+        energy_section = TASK_SUGGESTION_NO_ENERGY
+
+    return TASK_SUGGESTION_PROMPT.format(
+        date=date,
+        tasks_json=tasks_json,
+        meetings_json=meetings_json,
+        work_start=work_start,
+        work_end=work_end,
+        peak_energy_time=peak_energy_time,
+        energy_context=energy_section,
+    )
+
+
+def format_plan_optimization_prompt(
+    date: str,
+    selected_tasks: str,
+    meetings: str,
+    work_start: str = "09:00",
+    work_end: str = "17:00",
+    peak_energy: str = "10:00",
+    break_duration: int = 15,
+    context: str = None,
+) -> str:
+    """Format the plan optimization prompt."""
+    context_section = ""
+    if context:
+        context_section = PLAN_OPTIMIZATION_CONTEXT.format(context=context)
+
+    return PLAN_OPTIMIZATION_PROMPT.format(
+        date=date,
+        selected_tasks=selected_tasks,
+        meetings=meetings,
+        work_start=work_start,
+        work_end=work_end,
+        peak_energy=peak_energy,
+        break_duration=break_duration,
+        context_summary=context_section,
+    )
+
+
+# =============================================================================
+# Chat Command Detection Prompts
+# =============================================================================
+
+CHAT_COMMAND_DETECTION_SYSTEM = """You are a command parser for a project management chat interface.
+Your job is to analyze user messages and detect if they contain actionable commands.
+
+Actionable commands include:
+- Creating tasks (e.g., "add task: Review PR by Friday", "create a task for testing")
+- Scheduling meetings (e.g., "schedule meeting tomorrow at 2pm", "set up a call for Monday")
+- Adding journal entries (e.g., "note: Had a productive day", "journal: Feeling good about progress")
+- Editing roadmap (e.g., "add a testing phase", "rename the first phase to Design", "delete the QA phase")
+- Generating research (e.g., "generate competitor analysis", "create a market research report")
+
+Non-actionable messages are conversational queries like:
+- Asking questions ("What should I focus on?", "Can you explain this?")
+- Providing information ("The deadline is next month")
+- General chat ("Thanks!", "Sounds good")
+
+Be careful to distinguish between:
+- "Add a task to review the code" → ADD_TASK command
+- "I need to add a feature to the app" → QUERY (talking about project, not creating a task)
+
+Always respond with valid JSON only."""
+
+CHAT_COMMAND_DETECTION_PROMPT = """Analyze this message from a user in a project chat.
+
+Project Context:
+- Project Name: {project_name}
+- Current Roadmap Phases: {phase_names}
+- Recent Commands: {recent_commands}
+
+User Message: "{user_message}"
+
+Current Date/Time: {current_datetime}
+
+Determine if this is an actionable command or a conversational query.
+
+For commands, extract the relevant parameters:
+- ADD_TASK: title, description, due_date (ISO format), priority (low/medium/high/urgent)
+- ADD_MEETING: title, datetime_start (ISO), datetime_end or duration_minutes, location
+- ADD_JOURNAL: content, detected mood (1-10 scale)
+- ADD_PHASE: phase_name, description, position (after/before which phase)
+- UPDATE_PHASE: phase_name, new_name, new_description
+- DELETE_PHASE: phase_name
+- ADD_MILESTONE: phase_name, milestone_name, description
+- UPDATE_MILESTONE: phase_name, milestone_name, new_name, new_description
+- DELETE_MILESTONE: phase_name, milestone_name
+- REORDER_PHASES: phase_name, new_position ("before X" or "after Y")
+- GENERATE_RESEARCH: research_type (general/competitor/market/technical)
+- QUERY: No parameters needed
+
+Respond with JSON:
+{{
+    "is_command": true/false,
+    "command_type": "add_task|add_meeting|add_journal|add_phase|update_phase|delete_phase|add_milestone|update_milestone|delete_milestone|reorder_phases|generate_research|query",
+    "confidence": 0.0-1.0,
+    "extracted_params": {{
+        // Type-specific parameters here
+    }},
+    "clarification_needed": ["List any unclear aspects"],
+    "reason": "Brief explanation of classification"
+}}"""
+
+
+CHAT_COMMAND_PREVIEW_SYSTEM = """You are a friendly assistant generating preview messages for command confirmations.
+Create clear, formatted preview text that shows what will be created or changed.
+Use markdown formatting for readability.
+Be concise but informative.
+
+Always respond with plain text using markdown formatting."""
+
+CHAT_COMMAND_PREVIEW_PROMPT = """Generate a preview message for this command.
+
+Command Type: {command_type}
+Extracted Parameters: {params}
+Project Name: {project_name}
+
+Create a preview message that:
+1. Clearly shows what will be created/changed
+2. Uses appropriate emoji for the type (task, meeting, journal, etc.)
+3. Formats dates and times in a readable way
+4. Asks for confirmation
+
+Example formats:
+- Task: "I'll create the following task for you:\n\n**Task Preview**\n- Title: ...\n- Due: ...\n- Priority: ..."
+- Meeting: "I'll schedule this meeting:\n\n**Meeting Preview**\n- Title: ...\n- Date: ...\n- Time: ..."
+- Phase: "I'll add a new phase to your roadmap:\n\n**Roadmap Change**\n- Action: Add Phase\n- Name: ..."
+
+Generate the preview message:"""
+
+
+ROADMAP_EDIT_SYSTEM = """You are a roadmap editing assistant. Help users modify their project roadmaps through natural language commands.
+Understand various ways users might express roadmap edits and translate them into structured operations.
+
+Always respond with valid JSON only."""
+
+ROADMAP_EDIT_EXTRACTION_PROMPT = """Parse this roadmap edit request.
+
+Current Roadmap:
+Phases: {phases}
+Milestones by phase: {milestones}
+
+User Request: "{user_message}"
+
+Identify the operation:
+1. What type of edit? (add_phase, update_phase, delete_phase, add_milestone, update_milestone, delete_milestone, reorder_phases)
+2. What is being modified? (phase name, milestone name)
+3. What are the new values? (new name, description, position)
+
+Handle variations like:
+- "add testing phase after development" → add_phase
+- "rename Design to Architecture" → update_phase
+- "remove the research phase" → delete_phase
+- "add a milestone for API design in the backend phase" → add_milestone
+- "move deployment before testing" → reorder_phases
+
+Respond with JSON:
+{{
+    "operation": "add_phase|update_phase|delete_phase|add_milestone|update_milestone|delete_milestone|reorder_phases",
+    "target_phase": "phase name (if applicable)",
+    "target_milestone": "milestone name (if applicable)",
+    "parameters": {{
+        "name": "new/updated name",
+        "description": "description if provided",
+        "position": "before X/after Y (for reorder/add)",
+        "order": 0
+    }},
+    "confidence": 0.0-1.0,
+    "ambiguities": ["List any unclear aspects"]
+}}"""
+
+
+def format_command_detection_prompt(
+    user_message: str,
+    project_name: str,
+    phase_names: list,
+    recent_commands: list,
+    current_datetime: str,
+) -> str:
+    """Format the command detection prompt."""
+    return CHAT_COMMAND_DETECTION_PROMPT.format(
+        user_message=user_message,
+        project_name=project_name or "Untitled Project",
+        phase_names=", ".join(phase_names) if phase_names else "No phases yet",
+        recent_commands=", ".join(recent_commands[-3:]) if recent_commands else "None",
+        current_datetime=current_datetime,
+    )
+
+
+def format_command_preview_prompt(
+    command_type: str,
+    params: dict,
+    project_name: str,
+) -> str:
+    """Format the command preview prompt."""
+    import json
+    return CHAT_COMMAND_PREVIEW_PROMPT.format(
+        command_type=command_type,
+        params=json.dumps(params, indent=2, default=str),
+        project_name=project_name or "Untitled Project",
+    )
+
+
+def format_roadmap_edit_prompt(
+    user_message: str,
+    phases: list,
+    milestones: dict,
+) -> str:
+    """Format the roadmap edit extraction prompt."""
+    import json
+    return ROADMAP_EDIT_EXTRACTION_PROMPT.format(
+        user_message=user_message,
+        phases=json.dumps(phases) if phases else "[]",
+        milestones=json.dumps(milestones) if milestones else "{}",
+    )

@@ -6,15 +6,11 @@ import {
   BookOpen,
   ArrowRight,
   Sparkles,
-  BarChart3,
-  Brain,
-  Zap,
 } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { AICard, AICardContent, AICardHeader, AICardTitle, AICardDescription } from "@/components/ui/ai-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { taskService, meetingService, journalService, aiService } from "@/services";
+import { taskService, meetingService, journalService } from "@/services";
 
 export function DashboardPage() {
   const { data: tasks = [] } = useQuery({
@@ -32,72 +28,32 @@ export function DashboardPage() {
     queryFn: journalService.list,
   });
 
-  const { data: aiStatus } = useQuery({
-    queryKey: ["aiStatus"],
-    queryFn: aiService.getStatus,
-    retry: false,
-  });
-
   const pendingTasks = tasks.filter((t) => t.status !== "completed");
+  const inProgressTasks = tasks.filter((t) => t.status === "in_progress");
   const upcomingMeetings = meetings.filter(
     (m) => new Date(m.datetime_start) > new Date()
   );
 
-  const hasAIConfigured = aiStatus?.providers?.some((p) => p.configured);
-
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-muted-foreground mt-1">
-          Welcome back! Here's an overview of your productivity.
-        </p>
+    <div className="space-y-6">
+      {/* Header with single CTA */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Home</h1>
+          <p className="text-muted-foreground mt-1">
+            Welcome back! Here's your productivity at a glance.
+          </p>
+        </div>
+        <Button asChild className="bg-accent hover:bg-accent/90">
+          <Link to="/app/planner">
+            <Sparkles className="h-4 w-4 mr-2" />
+            Plan My Day
+          </Link>
+        </Button>
       </div>
 
-      {/* AI Quick Actions - Using AI Card with gradient border */}
-      <AICard showBadge={true}>
-        <AICardHeader className="pb-2">
-          <AICardTitle>
-            <Sparkles className="h-5 w-5 text-accent" />
-            AI Features
-          </AICardTitle>
-          <AICardDescription>
-            {hasAIConfigured
-              ? "Your AI assistant is ready to help"
-              : "Configure an AI provider to unlock smart features"}
-          </AICardDescription>
-        </AICardHeader>
-        <AICardContent>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" size="sm" asChild className="border-accent/30 hover:bg-accent/10">
-              <Link to="/app/tasks">
-                <Zap className="h-4 w-4 mr-2 text-accent" />
-                Smart Task Input
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="border-accent/30 hover:bg-accent/10">
-              <Link to="/app/planner">
-                <Calendar className="h-4 w-4 mr-2 text-accent" />
-                Daily Planner
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="border-accent/30 hover:bg-accent/10">
-              <Link to="/app/insights">
-                <BarChart3 className="h-4 w-4 mr-2 text-accent" />
-                Weekly Insights
-              </Link>
-            </Button>
-            <Button variant="outline" size="sm" asChild className="border-accent/30 hover:bg-accent/10">
-              <Link to="/app/journal">
-                <Brain className="h-4 w-4 mr-2 text-accent" />
-                Journal Analysis
-              </Link>
-            </Button>
-          </div>
-        </AICardContent>
-      </AICard>
-
-      <div className="grid gap-4 md:grid-cols-4">
+      {/* Stats - 3 cards only */}
+      <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between pb-2">
             <CardTitle className="text-sm font-medium">Pending Tasks</CardTitle>
@@ -106,7 +62,7 @@ export function DashboardPage() {
           <CardContent>
             <div className="text-2xl font-bold text-foreground">{pendingTasks.length}</div>
             <p className="text-xs text-muted-foreground">
-              {tasks.filter((t) => t.status === "in_progress").length} in progress
+              {inProgressTasks.length} in progress
             </p>
           </CardContent>
         </Card>
@@ -119,7 +75,7 @@ export function DashboardPage() {
           <CardContent>
             <div className="text-2xl font-bold text-foreground">{upcomingMeetings.length}</div>
             <p className="text-xs text-muted-foreground">
-              {meetings.length} total meetings
+              {meetings.length} total
             </p>
           </CardContent>
         </Card>
@@ -132,31 +88,13 @@ export function DashboardPage() {
           <CardContent>
             <div className="text-2xl font-bold text-foreground">{journals.length}</div>
             <p className="text-xs text-muted-foreground">
-              {journals.filter((j) => j.summary).length} with AI summaries
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <CardTitle className="text-sm font-medium">AI Status</CardTitle>
-            <Sparkles className="h-4 w-4 text-accent" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">
-              {hasAIConfigured ? (
-                <span className="text-primary">Active</span>
-              ) : (
-                <span className="text-priority-medium">Setup</span>
-              )}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {aiStatus?.default_provider || "Not configured"}
+              {journals.filter((j) => j.summary).length} with insights
             </p>
           </CardContent>
         </Card>
       </div>
 
+      {/* Recent Tasks + Upcoming Meetings */}
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
@@ -179,7 +117,7 @@ export function DashboardPage() {
                 <Button size="sm" asChild>
                   <Link to="/app/tasks">
                     <Sparkles className="h-4 w-4 mr-2" />
-                    Try Smart Input
+                    Add Task
                   </Link>
                 </Button>
               </div>
@@ -245,63 +183,6 @@ export function DashboardPage() {
             )}
           </CardContent>
         </Card>
-      </div>
-
-      {/* Quick Access to AI Features - with distinct AI styling */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <AICard showBadge={false} className="cursor-pointer hover:shadow-md transition-shadow">
-          <Link to="/app/planner" className="block">
-            <AICardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-lg bg-accent/10">
-                  <Calendar className="h-5 w-5 text-accent" />
-                </div>
-                <AICardTitle className="text-base">Daily Planner</AICardTitle>
-              </div>
-            </AICardHeader>
-            <AICardContent>
-              <p className="text-sm text-muted-foreground">
-                Get an AI-generated daily plan based on your tasks and energy patterns
-              </p>
-            </AICardContent>
-          </Link>
-        </AICard>
-
-        <AICard showBadge={false} className="cursor-pointer hover:shadow-md transition-shadow">
-          <Link to="/app/insights" className="block">
-            <AICardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-lg bg-accent/10">
-                  <BarChart3 className="h-5 w-5 text-accent" />
-                </div>
-                <AICardTitle className="text-base">Weekly Insights</AICardTitle>
-              </div>
-            </AICardHeader>
-            <AICardContent>
-              <p className="text-sm text-muted-foreground">
-                Analyze your productivity and wellbeing trends over time
-              </p>
-            </AICardContent>
-          </Link>
-        </AICard>
-
-        <AICard showBadge={false} className="cursor-pointer hover:shadow-md transition-shadow">
-          <Link to="/app/journal" className="block">
-            <AICardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                <div className="p-2 rounded-lg bg-accent/10">
-                  <Brain className="h-5 w-5 text-accent" />
-                </div>
-                <AICardTitle className="text-base">Journal Analysis</AICardTitle>
-              </div>
-            </AICardHeader>
-            <AICardContent>
-              <p className="text-sm text-muted-foreground">
-                Get AI insights from your journal entries and track mood patterns
-              </p>
-            </AICardContent>
-          </Link>
-        </AICard>
       </div>
     </div>
   );

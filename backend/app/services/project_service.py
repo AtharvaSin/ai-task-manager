@@ -1,6 +1,8 @@
 """Project Intelligence service layer for CRUD and AI operations."""
 
-from typing import List, Optional
+import uuid
+from datetime import datetime
+from typing import Any, List, Optional
 from uuid import UUID
 
 from sqlalchemy import select
@@ -16,6 +18,12 @@ from app.schemas.project import (
     ChatMessageCreate,
     RoadmapUpdate,
     TaskSuggestion,
+    ResearchType,
+    ResearchStatus,
+    ResearchArtifact,
+    ResearchArtifactCreate,
+    ResearchArtifactUpdate,
+    ResearchLinkRequest,
 )
 
 
@@ -380,3 +388,261 @@ def get_project_tasks(
 
     query = query.order_by(Task.created_at.desc())
     return list(db.scalars(query).all())
+
+
+# =============================================================================
+# Research Artifact Operations (Multi-Report Support)
+# =============================================================================
+
+def _migrate_legacy_research(project: Project) -> List[dict]:
+    """Convert legacy single research report to array format."""
+    if project.research_report is None:
+        return []
+
+    # Check if already an array
+    if isinstance(project.research_report, list):
+        return project.research_report
+
+    # Convert single report to array format
+    legacy_report = project.research_report
+    if not legacy_report:
+        return []
+
+    # Wrap legacy report as a general research artifact
+    migrated = {
+        "id": str(uuid.uuid4()),
+        "title": "Initial Research Report",
+        "type": ResearchType.GENERAL.value,
+        "status": ResearchStatus.COMPLETED.value,
+        "content": legacy_report,
+        "roadmap_references": [],
+        "created_at": project.updated_at.isoformat() if project.updated_at else datetime.now().isoformat(),
+        "updated_at": project.updated_at.isoformat() if project.updated_at else datetime.now().isoformat(),
+        "version": 1,
+    }
+    return [migrated]
+
+
+def get_research_artifacts(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    type_filter: Optional[ResearchType] = None,
+    status_filter: Optional[ResearchStatus] = None,
+) -> List[dict]:
+    """Get all research artifacts for a project."""
+    project = get_project(db, project_id, user_id)
+    if not project:
+        return []
+
+    artifacts = _migrate_legacy_research(project)
+
+    # Apply filters
+    if type_filter:
+        artifacts = [a for a in artifacts if a.get("type") == type_filter.value]
+
+    if status_filter:
+        artifacts = [a for a in artifacts if a.get("status") == status_filter.value]
+
+    # Sort by created_at desc
+    artifacts.sort(key=lambda x: x.get("created_at", ""), reverse=True)
+
+    return artifacts
+
+
+def get_research_artifact(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    artifact_id: str,
+) -> Optional[dict]:
+    """Get a single research artifact by ID."""
+    artifacts = get_research_artifacts(db, project_id, user_id)
+    for artifact in artifacts:
+        if artifact.get("id") == artifact_id:
+            return artifact
+    return None
+
+
+def create_research_artifact(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    artifact_data: ResearchArtifactCreate,
+    content: dict,
+    title: Optional[str] = None,
+) -> Optional[dict]:
+    """Create a new research artifact."""
+    project = get_project(db, project_id, user_id)
+    if not project:
+        return None
+
+    # Get existing artifacts (with migration)
+    artifacts = _migrate_legacy_research(project)
+
+    # Create new artifact
+    now = datetime.now()
+    new_artifact = {
+        "id": str(uuid.uuid4()),
+        "title": title or artifact_data.title or f"{artifact_data.type.value.title()} Research",
+        "type": artifact_data.type.value,
+        "status": ResearchStatus.COMPLETED.value,
+        "content": content,
+        "roadmap_references": [],
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
+        "version": 1,
+    }
+
+    # Add to artifacts list
+    artifacts.append(new_artifact)
+
+    # Save back to project
+    project.research_report = artifacts
+    db.commit()
+    db.refresh(project)
+
+    return new_artifact
+
+
+def update_research_artifact(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    artifact_id: str,
+    update: ResearchArtifactUpdate,
+) -> Optional[dict]:
+    """Update an existing research artifact."""
+    project = get_project(db, project_id, user_id)
+    if not project:
+        return None
+
+    artifacts = _migrate_legacy_research(project)
+
+    # Find and update artifact
+    updated_artifact = None
+    for i, artifact in enumerate(artifacts):
+        if artifact.get("id") == artifact_id:
+            if update.title is not None:
+                artifact["title"] = update.title
+            if update.status is not None:
+                artifact["status"] = update.status.value
+            if update.content is not None:
+                artifact["content"] = update.content
+
+            artifact["updated_at"] = datetime.now().isoformat()
+            artifact["version"] = artifact.get("version", 1) + 1
+            updated_artifact = artifact
+            break
+
+    if updated_artifact:
+        project.research_report = artifacts
+        db.commit()
+        db.refresh(project)
+
+    return updated_artifact
+
+
+def delete_research_artifact(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    artifact_id: str,
+) -> bool:
+    """Delete a research artifact."""
+    project = get_project(db, project_id, user_id)
+    if not project:
+        return False
+
+    artifacts = _migrate_legacy_research(project)
+    original_length = len(artifacts)
+
+    # Remove artifact with matching ID
+    artifacts = [a for a in artifacts if a.get("id") != artifact_id]
+
+    if len(artifacts) == original_length:
+        return False  # Nothing removed
+
+    project.research_report = artifacts
+    db.commit()
+    return True
+
+
+def link_research_to_roadmap(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+    artifact_id: str,
+    link: ResearchLinkRequest,
+) -> Optional[dict]:
+    """Link a research artifact to a roadmap phase/milestone."""
+    project = get_project(db, project_id, user_id)
+    if not project:
+        return None
+
+    artifacts = _migrate_legacy_research(project)
+
+    # Find artifact and add reference
+    updated_artifact = None
+    for artifact in artifacts:
+        if artifact.get("id") == artifact_id:
+            references = artifact.get("roadmap_references", [])
+            new_reference = {
+                "phase_name": link.phase_name,
+                "milestone_name": link.milestone_name,
+                "link_type": link.link_type,
+                "insights_used": link.insights_used or [],
+                "created_at": datetime.now().isoformat(),
+            }
+            references.append(new_reference)
+            artifact["roadmap_references"] = references
+            artifact["updated_at"] = datetime.now().isoformat()
+            updated_artifact = artifact
+            break
+
+    if updated_artifact:
+        project.research_report = artifacts
+        db.commit()
+        db.refresh(project)
+
+    return updated_artifact
+
+
+def get_tasks_grouped_by_phase(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+) -> dict[str, List[Task]]:
+    """Get project tasks grouped by roadmap phase."""
+    tasks = get_project_tasks(db, project_id, user_id)
+
+    grouped = {"Unassigned": []}
+
+    for task in tasks:
+        phase = task.roadmap_phase if task.roadmap_phase else "Unassigned"
+        if phase not in grouped:
+            grouped[phase] = []
+        grouped[phase].append(task)
+
+    return grouped
+
+
+def get_phase_progress(
+    db: Session,
+    project_id: int,
+    user_id: UUID,
+) -> dict[str, dict[str, int]]:
+    """Calculate progress for each roadmap phase."""
+    grouped = get_tasks_grouped_by_phase(db, project_id, user_id)
+
+    progress = {}
+    for phase, tasks in grouped.items():
+        total = len(tasks)
+        completed = sum(1 for t in tasks if t.status == TaskStatus.COMPLETED)
+        progress[phase] = {
+            "total": total,
+            "completed": completed,
+            "percentage": round((completed / total * 100) if total > 0 else 0),
+        }
+
+    return progress

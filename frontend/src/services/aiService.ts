@@ -186,6 +186,186 @@ export interface MoodTrendResponse {
 }
 
 // =============================================================================
+// Custom Plan Builder Types
+// =============================================================================
+
+export interface CustomPlanTaskSuggestion {
+  task_id: number;
+  suggested: boolean;
+  reasoning: string;
+  suggested_time_slot: string;
+  energy_match: string;
+  priority_score: number;
+}
+
+export interface CustomPlanTaskWithSuggestion {
+  task: Task;
+  suggestion: CustomPlanTaskSuggestion;
+}
+
+export interface CustomPlanMeetingPrepSuggestion {
+  suggested_prep_time: number;
+  prep_reason: string | null;
+}
+
+export interface CustomPlanMeetingWithSuggestion {
+  id: number;
+  title: string;
+  datetime_start: string;
+  datetime_end: string | null;
+  location: string | null;
+  suggestion: CustomPlanMeetingPrepSuggestion;
+}
+
+export interface JournalContextSummary {
+  recent_mood_average: number | null;
+  energy_trend: string;
+  detected_themes: string[];
+  workload_recommendation: string;
+}
+
+export interface PatternSummary {
+  typical_productive_hours: string[];
+  average_tasks_per_day: number;
+  completion_rate: number;
+  success_patterns: string[];
+}
+
+export interface ContextRecommendations {
+  recommended_task_count: number;
+  energy_level_today: string;
+  focus_areas: string[];
+  warnings: string[];
+}
+
+export interface CustomPlanContext {
+  session_id: string;
+  plan_date: string;
+  available_tasks: CustomPlanTaskWithSuggestion[];
+  meetings: CustomPlanMeetingWithSuggestion[];
+  journal_context: JournalContextSummary | null;
+  patterns: PatternSummary | null;
+  recommendations: ContextRecommendations;
+}
+
+export interface CustomPlanInitRequest {
+  plan_date: string;
+  consider_energy: boolean;
+}
+
+export interface TaskSuggestionRequest {
+  session_id: string;
+  plan_date: string;
+  consider_energy: boolean;
+}
+
+export interface TaskSuggestionsResponse {
+  session_id: string;
+  suggested_tasks: CustomPlanTaskWithSuggestion[];
+  other_tasks: CustomPlanTaskWithSuggestion[];
+  workload_assessment: string;
+  energy_recommendation: string | null;
+}
+
+export interface MeetingSelection {
+  meeting_id: number;
+  include_prep: boolean;
+  prep_minutes: number;
+}
+
+export interface PlanOptimizeRequest {
+  session_id: string;
+  plan_date: string;
+  selected_task_ids: number[];
+  selected_meetings: MeetingSelection[];
+  time_blocks?: TimeBlockPreference[];
+  preferences?: DailyPlanPreferences;
+}
+
+export interface TimeBlockPreference {
+  start: string;
+  end: string;
+  activity: string;
+  task_ids: number[];
+  energy_level: string;
+}
+
+export interface OptimizedTaskPriority {
+  task_id: number;
+  priority_order: number;
+  reasoning: string;
+}
+
+export interface OptimizedTimeBlock {
+  start: string;
+  end: string;
+  activity: string;
+  task_ids: number[];
+  energy_level: string;
+  is_break: boolean;
+  is_meeting: boolean;
+}
+
+export interface OptimizedBreak {
+  time: string;
+  duration_minutes: number;
+  activity: string;
+}
+
+export interface OptimizedPlanResponse {
+  session_id: string;
+  plan_date: string;
+  task_priorities: OptimizedTaskPriority[];
+  time_blocks: OptimizedTimeBlock[];
+  energy_recommendations: string;
+  focus_areas: string[];
+  breaks: OptimizedBreak[];
+  optimization_notes: string[];
+}
+
+export type DayType =
+  | "focus_day"
+  | "heavy_meeting_day"
+  | "light_day"
+  | "deadline_day"
+  | "custom";
+
+export interface FinalizePlanRequest {
+  session_id: string;
+  plan_date: string;
+  final_plan: Record<string, unknown>;
+  save_as_template: boolean;
+  template_name?: string;
+  template_day_type?: DayType;
+}
+
+export interface FinalizePlanResponse {
+  plan_id: number;
+  plan_date: string;
+  template_id: number | null;
+  template_name: string | null;
+  success: boolean;
+}
+
+export interface PlanTemplate {
+  id: number;
+  name: string;
+  description: string | null;
+  day_type: DayType;
+  template_data: Record<string, unknown>;
+  preferences: Record<string, unknown> | null;
+  times_used: number;
+  last_used_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TemplateListResponse {
+  templates: PlanTemplate[];
+  total: number;
+}
+
+// =============================================================================
 // AI Service
 // =============================================================================
 
@@ -301,6 +481,80 @@ export const aiService = {
       params: { days },
     });
     return response.data;
+  },
+
+  // ---------------------------------------------------------------------------
+  // Custom Plan Builder
+  // ---------------------------------------------------------------------------
+
+  async initializeCustomPlan(
+    planDate: string,
+    considerEnergy: boolean = false
+  ): Promise<CustomPlanContext> {
+    const request: CustomPlanInitRequest = {
+      plan_date: planDate,
+      consider_energy: considerEnergy,
+    };
+    const response = await api.post<CustomPlanContext>(
+      "/ai/custom-plan/initialize",
+      request
+    );
+    return response.data;
+  },
+
+  async getTaskSuggestions(
+    request: TaskSuggestionRequest
+  ): Promise<TaskSuggestionsResponse> {
+    const response = await api.post<TaskSuggestionsResponse>(
+      "/ai/custom-plan/suggest-tasks",
+      request
+    );
+    return response.data;
+  },
+
+  async optimizePlan(
+    request: PlanOptimizeRequest
+  ): Promise<OptimizedPlanResponse> {
+    const response = await api.post<OptimizedPlanResponse>(
+      "/ai/custom-plan/optimize",
+      request
+    );
+    return response.data;
+  },
+
+  async finalizePlan(
+    request: FinalizePlanRequest
+  ): Promise<FinalizePlanResponse> {
+    const response = await api.post<FinalizePlanResponse>(
+      "/ai/custom-plan/finalize",
+      request
+    );
+    return response.data;
+  },
+
+  async getCustomPlanSession(sessionId: string): Promise<CustomPlanContext> {
+    const response = await api.get<CustomPlanContext>(
+      `/ai/custom-plan/session/${sessionId}`
+    );
+    return response.data;
+  },
+
+  async deleteCustomPlanSession(sessionId: string): Promise<void> {
+    await api.delete(`/ai/custom-plan/session/${sessionId}`);
+  },
+
+  async getPlanTemplates(dayType?: DayType): Promise<TemplateListResponse> {
+    const response = await api.get<TemplateListResponse>(
+      "/ai/custom-plan/templates",
+      {
+        params: dayType ? { day_type: dayType } : undefined,
+      }
+    );
+    return response.data;
+  },
+
+  async deletePlanTemplate(templateId: number): Promise<void> {
+    await api.delete(`/ai/custom-plan/templates/${templateId}`);
   },
 };
 

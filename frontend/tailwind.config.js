@@ -114,6 +114,18 @@ export default {
           "0%, 100%": { transform: "translateX(0)" },
           "50%": { transform: "translateX(3px)" },
         },
+        "fade-in-up": {
+          "0%": { opacity: "0", transform: "translateY(8px)" },
+          "100%": { opacity: "1", transform: "translateY(0)" },
+        },
+        "fade-out-down": {
+          "0%": { opacity: "1", transform: "translateY(0)" },
+          "100%": { opacity: "0", transform: "translateY(8px)" },
+        },
+        "shimmer": {
+          "0%": { transform: "translateX(-100%)" },
+          "100%": { transform: "translateX(100%)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down 0.2s ease-out",
@@ -123,6 +135,9 @@ export default {
         "slide-in-up": "slide-in-up 150ms ease-out",
         "bounce-in": "bounce-in 200ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         "wind-flow": "wind-flow 2s ease-in-out infinite",
+        "fade-in-up": "fade-in-up 200ms ease-out",
+        "fade-out-down": "fade-out-down 150ms ease-in",
+        "shimmer": "shimmer 1.5s linear infinite",
       },
       transitionDuration: {
         "100": "100ms",

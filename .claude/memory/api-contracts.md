@@ -8,7 +8,7 @@ Frontend and Backend must agree on these contracts before implementation.
 
 ### POST /api/v1/auth/register
 **Purpose:** Register a new user account
-**Status:** ✅ Implemented (v0.4.0)
+**Status:** Implemented (v0.4.0)
 ```typescript
 Request:  {
   email: string,           // Valid email format
@@ -25,7 +25,7 @@ Response: {
 
 ### POST /api/v1/auth/login
 **Purpose:** Authenticate existing user
-**Status:** ✅ Implemented (v0.4.0)
+**Status:** Implemented (v0.4.0)
 ```typescript
 Request:  {
   email: string,
@@ -41,7 +41,7 @@ Response: {
 
 ### POST /api/v1/auth/refresh
 **Purpose:** Refresh expired access token using refresh token
-**Status:** ✅ Implemented (v0.4.0)
+**Status:** Implemented (v0.4.0)
 ```typescript
 Request:  {
   refresh_token: string
@@ -55,7 +55,7 @@ Response: {
 
 ### GET /api/v1/auth/me
 **Purpose:** Get current authenticated user profile
-**Status:** ✅ Implemented (v0.4.0)
+**Status:** Implemented (v0.4.0)
 ```typescript
 Headers:  Authorization: Bearer <access_token>
 Response: {
@@ -70,7 +70,7 @@ Response: {
 
 ### PUT /api/v1/auth/me
 **Purpose:** Update current user profile
-**Status:** ✅ Implemented (v0.4.0)
+**Status:** Implemented (v0.4.0)
 ```typescript
 Headers:  Authorization: Bearer <access_token>
 Request:  {
@@ -82,129 +82,111 @@ Response: {
 }
 ```
 
-### Legacy Google Auth (Deferred)
-
-### POST /api/auth/google
-**Purpose:** Exchange Google OAuth code for app tokens
-**Status:** Deferred (v0.5.0)
-```
-Request:  { code: string, redirect_uri: string }
-Response: { access_token: string, refresh_token: string, user: User }
-```
-
 ---
 
 ## Tasks
 
-### GET /api/tasks
+### GET /api/v1/tasks
 **Purpose:** List user's tasks with filters
-**Status:** Proposed
-```
-Query:    { status?: 'pending'|'completed', due_before?: date, page?: number, limit?: number }
+**Status:** Implemented
+```typescript
+Query:    { status?: 'TODO'|'IN_PROGRESS'|'COMPLETED'|'PAUSED', due_before?: date, page?: number, limit?: number }
 Response: { items: Task[], total: number, page: number, pages: number }
 ```
 
-### POST /api/tasks
+### POST /api/v1/tasks
 **Purpose:** Create a new task
-**Status:** Proposed
-```
-Request:  { title: string, description?: string, due_date?: date, priority?: 'low'|'medium'|'high' }
+**Status:** Implemented
+```typescript
+Request:  { title: string, description?: string, due_date?: date, priority?: 'LOW'|'MEDIUM'|'HIGH'|'URGENT', project_id?: string }
 Response: { task: Task }
 ```
 
-### PUT /api/tasks/:id
+### PUT /api/v1/tasks/:id
 **Purpose:** Update a task
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Request:  { title?: string, description?: string, due_date?: date, status?: string, priority?: string }
 Response: { task: Task }
 ```
 
-### DELETE /api/tasks/:id
+### DELETE /api/v1/tasks/:id
 **Purpose:** Delete a task
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Response: { success: boolean }
-```
-
-### POST /api/tasks/extract
-**Purpose:** Extract tasks from natural language text using AI
-**Status:** Proposed
-```
-Request:  { text: string }
-Response: { tasks: ExtractedTask[] }
 ```
 
 ---
 
-## Calendar/Meetings
+## Meetings
 
-### GET /api/meetings
+### GET /api/v1/meetings
 **Purpose:** List meetings/events
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Query:    { start_date: date, end_date: date }
 Response: { items: Meeting[] }
 ```
 
-### POST /api/meetings
+### POST /api/v1/meetings
 **Purpose:** Create a meeting
-**Status:** Proposed
-```
-Request:  { title: string, start_time: datetime, end_time: datetime, description?: string }
+**Status:** Implemented
+```typescript
+Request:  { title: string, datetime_start: datetime, datetime_end: datetime, description?: string, location?: string }
 Response: { meeting: Meeting }
 ```
 
-### POST /api/meetings/sync
+### POST /api/v1/meetings/sync
 **Purpose:** Sync with Google Calendar
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Response: { synced: number, created: number, updated: number }
 ```
 
 ---
 
-## Journal
+## Journals
 
-### GET /api/journals
+### GET /api/v1/journals
 **Purpose:** List journal entries
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Query:    { page?: number, limit?: number }
 Response: { items: Journal[], total: number }
 ```
 
-### POST /api/journals
+### POST /api/v1/journals
 **Purpose:** Create journal entry
-**Status:** Proposed
-```
+**Status:** Implemented
+```typescript
 Request:  { content: string, mood?: string }
 Response: { journal: Journal, summary?: string }
 ```
 
 ---
 
-## AI Features
+## AI Features (v0.2.0)
 
-### GET /api/ai/status
+### GET /api/v1/ai/status
 **Purpose:** Get AI provider status and configuration
-**Status:** ✅ Implemented (v0.2.0)
-```
+**Status:** Implemented (v0.2.0)
+```typescript
 Response: {
   providers: ProviderStatus[],
   default_provider: string | null
 }
 ```
 
-### POST /api/ai/parse-task
+### POST /api/v1/ai/parse-task
 **Purpose:** Parse natural language into structured task
-**Status:** ✅ Implemented (v0.2.0)
-```
+**Status:** Implemented (v0.2.0)
+```typescript
 Request:  { text: string, provider?: string }
 Response: {
   title: string,
   description?: string,
-  priority: 'low'|'medium'|'high'|'urgent',
+  priority: 'LOW'|'MEDIUM'|'HIGH'|'URGENT',
   due_date?: string,
   estimated_minutes?: number,
   tags: string[],
@@ -212,84 +194,227 @@ Response: {
 }
 ```
 
-### GET /api/ai/journal-insights
-**Purpose:** Get AI-powered insights for journal entries
-**Status:** ✅ Implemented (v0.2.0)
+### POST /api/v1/ai/create-task-from-text
+**Purpose:** Parse and create task in one operation
+**Status:** Implemented (v0.2.0)
+```typescript
+Request:  { text: string, provider?: string }
+Response: { task: Task, parsed: ParsedTask }
 ```
-Query:    { start_date: date, end_date: date, provider?: string }
+
+### POST /api/v1/ai/bulk-parse-task
+**Purpose:** Parse multiple tasks from text
+**Status:** Implemented (v0.2.0)
+```typescript
+Request:  { text: string, provider?: string }
+Response: { tasks: ParsedTask[] }
+```
+
+### GET /api/v1/ai/journal-insights/:journalId
+**Purpose:** Get AI-powered insights for a journal entry
+**Status:** Implemented (v0.2.0)
+```typescript
 Response: {
-  mood_trend: 'improving'|'stable'|'declining',
-  dominant_mood: string,
-  recurring_themes: string[],
-  positive_patterns: string[],
-  areas_of_concern: string[],
-  suggestions: string[],
-  summary: string
+  themes: string[],
+  mood_score: number,
+  energy_indicators: string[],
+  action_suggestions: string[],
+  patterns: string[]
 }
 ```
 
-### POST /api/ai/daily-plan
-**Purpose:** Generate AI-powered daily plan
-**Status:** ✅ Implemented (v0.2.0)
+### POST /api/v1/ai/analyze-journal/:journalId
+**Purpose:** Generate new AI analysis for journal
+**Status:** Implemented (v0.2.0)
+```typescript
+Request:  { provider?: string }
+Response: JournalInsights
 ```
+
+### GET /api/v1/ai/daily-plan
+**Purpose:** Get cached daily plan
+**Status:** Implemented (v0.2.0)
+```typescript
+Query:    { date: string }
+Response: DailyPlan | null
+```
+
+### POST /api/v1/ai/daily-plan
+**Purpose:** Generate AI-powered daily plan
+**Status:** Implemented (v0.2.0)
+```typescript
 Request:  {
   date: string,
-  energy_level?: 'low'|'medium'|'high',
-  focus_hours_start?: number,
-  focus_hours_end?: number,
+  preferences?: {
+    work_hours_start?: number,
+    work_hours_end?: number,
+    peak_energy_time?: 'morning'|'afternoon'|'evening',
+    break_duration?: number
+  },
   provider?: string
 }
 Response: {
   date: string,
   summary: string,
   time_blocks: TimeBlock[],
-  priorities: string[],
+  task_priorities: TaskPriority[],
   suggestions: string[]
 }
 ```
 
-### GET /api/ai/weekly-summary
-**Purpose:** Generate weekly productivity summary
-**Status:** ✅ Implemented (v0.2.0)
+### GET /api/v1/ai/weekly-summary
+**Purpose:** Get weekly productivity summary
+**Status:** Implemented (v0.2.0)
+```typescript
+Query:    { week_start: date }
+Response: WeeklySummary
 ```
-Query:    { week_start: date, provider?: string }
+
+### POST /api/v1/ai/weekly-summary
+**Purpose:** Generate new weekly summary
+**Status:** Implemented (v0.2.0)
+```typescript
+Request:  { week_start: date, provider?: string }
+Response: WeeklySummary
+```
+
+### GET /api/v1/ai/mood-trends
+**Purpose:** Get mood trend data
+**Status:** Implemented (v0.2.0)
+```typescript
+Query:    { days?: number }  // Default 30, supports 7/14/30/60/90
 Response: {
-  week_start: string,
-  week_end: string,
-  tasks_completed: number,
-  tasks_created: number,
-  completion_rate: number,
-  most_productive_day: string,
-  mood_summary: string,
-  highlights: string[],
-  areas_for_improvement: string[],
-  suggestions_for_next_week: string[]
+  data_points: MoodDataPoint[],
+  trend: 'improving'|'declining'|'stable'|'fluctuating',
+  average_score: number
 }
 ```
 
-### Legacy Endpoints (Proposed - Not Implemented)
+---
 
-### POST /api/ai/summarize
-**Purpose:** Summarize text content
-**Status:** Proposed (deferred)
-```
-Request:  { text: string, type: 'meeting'|'journal'|'day' }
-Response: { summary: string, key_points?: string[] }
+## Custom Plan Builder (v0.6.0) - NEW
+
+### POST /api/v1/ai/custom-plan/initialize
+**Purpose:** Initialize custom plan wizard, gather context
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  plan_date: string,           // YYYY-MM-DD
+  consider_energy: boolean     // Use journal energy data
+}
+Response: {
+  session_id: string,
+  context: {
+    available_tasks: TaskWithSuggestion[],
+    meetings: MeetingWithSuggestion[],
+    journal_context: JournalContextSummary,
+    patterns: PatternSummary,
+    recommendations: ContextRecommendations
+  }
+}
 ```
 
-### GET /api/ai/suggestions
-**Purpose:** Get AI productivity suggestions
-**Status:** Proposed (deferred)
-```
-Response: { suggestions: Suggestion[], focus_task?: Task }
+### POST /api/v1/ai/custom-plan/suggest-tasks
+**Purpose:** Get AI task suggestions based on context
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  session_id: string,
+  criteria?: {
+    max_tasks?: number,
+    priority_filter?: string[],
+    include_overdue?: boolean
+  }
+}
+Response: {
+  suggested_tasks: TaskWithSuggestion[],
+  other_tasks: TaskWithSuggestion[],
+  reasoning: string
+}
 ```
 
-### POST /api/ai/coach
-**Purpose:** Get AI coaching advice
-**Status:** Proposed (deferred)
+### POST /api/v1/ai/custom-plan/optimize
+**Purpose:** Generate optimized daily plan from selections
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  session_id: string,
+  selected_task_ids: string[],
+  meeting_selections: MeetingSelection[],
+  time_preferences: {
+    work_start: string,        // "09:00"
+    work_end: string,          // "17:00"
+    break_duration: number,    // minutes
+    focus_block_duration: number
+  }
+}
+Response: {
+  task_priorities: TaskPriorityWithReasoning[],
+  time_blocks: TimeBlock[],
+  breaks: BreakBlock[],
+  energy_recommendations: string[],
+  optimization_notes: string
+}
 ```
-Request:  { context: string }
-Response: { advice: string, action_items?: string[] }
+
+### POST /api/v1/ai/custom-plan/finalize
+**Purpose:** Save plan and optionally create template
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  session_id: string,
+  save_as_template?: boolean,
+  template_name?: string,
+  template_day_type?: 'FOCUS_DAY'|'HEAVY_MEETING_DAY'|'LIGHT_DAY'|'DEADLINE_DAY'|'CUSTOM'
+}
+Response: {
+  daily_plan: DailyPlan,
+  template?: PlanTemplate
+}
+```
+
+### GET /api/v1/ai/custom-plan/templates
+**Purpose:** List user's plan templates
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: {
+  templates: PlanTemplate[]
+}
+```
+
+### GET /api/v1/ai/custom-plan/templates/:id
+**Purpose:** Get single template
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { template: PlanTemplate }
+```
+
+### DELETE /api/v1/ai/custom-plan/templates/:id
+**Purpose:** Delete a template
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { success: boolean }
+```
+
+### GET /api/v1/ai/custom-plan/session/:id
+**Purpose:** Get session status
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: {
+  session_id: string,
+  current_step: number,
+  expires_at: datetime,
+  context_data: object,
+  selected_tasks: string[],
+  generated_plan: object | null
+}
+```
+
+### DELETE /api/v1/ai/custom-plan/session/:id
+**Purpose:** Cancel session
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { success: boolean }
 ```
 
 ---
@@ -298,105 +423,155 @@ Response: { advice: string, action_items?: string[] }
 
 ### GET /api/v1/projects
 **Purpose:** List all projects for authenticated user
-**Status:** ✅ Implemented (v0.6.0)
+**Status:** Implemented (v0.6.0)
 ```typescript
-Query:    { status?: 'active'|'completed'|'on_hold', page?: number, limit?: number }
-Response: { items: Project[], total: number, page: number, pages: number }
+Query:    { status?: ProjectStatus, include_archived?: boolean, page?: number, limit?: number }
+Response: { items: ProjectListItem[], total: number, page: number, pages: number }
 ```
 
 ### POST /api/v1/projects
 **Purpose:** Create a new project
-**Status:** ✅ Implemented (v0.6.0)
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   name: string,
   description?: string,
   goals?: string[],
-  status?: 'active'|'completed'|'on_hold',
-  metadata?: object
+  status?: ProjectStatus,
+  color?: string,
+  icon?: string
 }
 Response: { project: Project }
 ```
 
-### GET /api/v1/projects/{id}
+### GET /api/v1/projects/:id
 **Purpose:** Get project details by ID
-**Status:** ✅ Implemented (v0.6.0)
+**Status:** Implemented (v0.6.0)
 ```typescript
 Response: { project: Project }
 ```
 
-### PUT /api/v1/projects/{id}
+### PUT /api/v1/projects/:id
 **Purpose:** Update project details
-**Status:** ✅ Implemented (v0.6.0)
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   name?: string,
   description?: string,
   goals?: string[],
-  status?: 'active'|'completed'|'on_hold',
-  metadata?: object
+  status?: ProjectStatus,
+  color?: string,
+  icon?: string
 }
 Response: { project: Project }
 ```
 
-### DELETE /api/v1/projects/{id}
-**Purpose:** Delete a project and all related data
-**Status:** ✅ Implemented (v0.6.0)
+### DELETE /api/v1/projects/:id
+**Purpose:** Delete a project (soft delete by default)
+**Status:** Implemented (v0.6.0)
 ```typescript
+Query:    { hard_delete?: boolean }
 Response: { success: boolean }
 ```
 
-### POST /api/v1/projects/{id}/chat
-**Purpose:** Send message to AI for project understanding and chat
-**Status:** ✅ Implemented (v0.6.0)
+### GET /api/v1/projects/:id/chat
+**Purpose:** Get chat history for a project
+**Status:** Implemented (v0.6.0)
+```typescript
+Query:    { limit?: number, offset?: number, include_condensed?: boolean }
+Response: { messages: ChatMessage[], total: number }
+```
+
+### POST /api/v1/projects/:id/chat
+**Purpose:** Send message to AI for project understanding
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   message: string,
   provider?: string
 }
 Response: {
-  message: string,
-  role: 'user'|'assistant',
-  ai_response: string,
-  context_updated: boolean,
-  suggestions?: string[]
+  user_message: ChatMessage,
+  assistant_message: ChatMessage,
+  context_updated: boolean
 }
 ```
 
-### GET /api/v1/projects/{id}/chat
-**Purpose:** Get chat history for a project
-**Status:** ✅ Implemented (v0.6.0)
+### POST /api/v1/projects/:id/chat/condense
+**Purpose:** Summarize old chat messages to manage context
+**Status:** Implemented (v0.6.0)
 ```typescript
-Query:    { limit?: number, offset?: number }
-Response: { messages: ProjectChatMessage[], total: number }
+Request:  { message_ids?: string[] }  // If empty, auto-selects old messages
+Response: { condensed_count: number, summary: string }
 ```
 
-### POST /api/v1/projects/{id}/research
-**Purpose:** Generate AI-powered research report for project
-**Status:** ✅ Implemented (v0.6.0)
+### DELETE /api/v1/projects/:id/chat
+**Purpose:** Clear chat history
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { deleted_count: number }
+```
+
+### GET /api/v1/projects/:id/research/artifacts
+**Purpose:** List research artifacts for project
+**Status:** Implemented (v0.6.0)
+```typescript
+Query:    { type?: ResearchType, status?: ResearchStatus }
+Response: { artifacts: ResearchArtifact[] }
+```
+
+### GET /api/v1/projects/:id/research/artifacts/:artifactId
+**Purpose:** Get single research artifact
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { artifact: ResearchArtifact }
+```
+
+### POST /api/v1/projects/:id/research/artifacts
+**Purpose:** Generate new research artifact
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
+  research_type: 'GENERAL'|'COMPETITOR'|'MARKET'|'TECHNICAL',
   focus_areas?: string[],
   depth?: 'quick'|'standard'|'comprehensive',
   provider?: string
 }
-Response: {
-  report: {
-    title: string,
-    summary: string,
-    key_findings: string[],
-    opportunities: string[],
-    challenges: string[],
-    recommendations: string[],
-    resources: string[],
-    generated_at: datetime
-  }
-}
+Response: { artifact: ResearchArtifact }
 ```
 
-### POST /api/v1/projects/{id}/roadmap
-**Purpose:** Generate AI-powered execution roadmap with phases and milestones
-**Status:** ✅ Implemented (v0.6.0)
+### PUT /api/v1/projects/:id/research/artifacts/:artifactId
+**Purpose:** Update research artifact
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  status?: ResearchStatus,
+  content?: ResearchArtifactContent
+}
+Response: { artifact: ResearchArtifact }
+```
+
+### DELETE /api/v1/projects/:id/research/artifacts/:artifactId
+**Purpose:** Delete research artifact
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: { success: boolean }
+```
+
+### POST /api/v1/projects/:id/research/artifacts/:artifactId/link-to-roadmap
+**Purpose:** Link research artifact to roadmap element
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  phase_number?: number,
+  milestone_name?: string
+}
+Response: { reference: RoadmapReference }
+```
+
+### POST /api/v1/projects/:id/roadmap
+**Purpose:** Generate AI-powered execution roadmap
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   timeframe_weeks?: number,
@@ -404,41 +579,85 @@ Request:  {
   constraints?: string[],
   provider?: string
 }
-Response: {
-  roadmap: ProjectRoadmap
-}
+Response: { roadmap: Roadmap }
 ```
 
-### GET /api/v1/projects/{id}/roadmap
+### GET /api/v1/projects/:id/roadmap
 **Purpose:** Get current roadmap for project
-**Status:** ✅ Implemented (v0.6.0)
+**Status:** Implemented (v0.6.0)
 ```typescript
-Response: { roadmap: ProjectRoadmap | null }
+Response: { roadmap: Roadmap | null }
 ```
 
-### PUT /api/v1/projects/{id}/roadmap
-**Purpose:** Update roadmap (user can edit AI-generated roadmap)
-**Status:** ✅ Implemented (v0.6.0)
+### PUT /api/v1/projects/:id/roadmap
+**Purpose:** Update roadmap (manual edits)
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   phases?: Phase[],
-  milestones?: Milestone[],
   risks?: Risk[],
-  success_metrics?: string[]
+  dependencies?: Dependency[],
+  recommendations?: string
 }
-Response: { roadmap: ProjectRoadmap }
+Response: { roadmap: Roadmap }
 ```
 
-### POST /api/v1/projects/{id}/suggest-tasks
-**Purpose:** Generate task suggestions from roadmap for scheduling
-**Status:** ✅ Implemented (v0.6.0)
+### POST /api/v1/projects/:id/suggest-tasks
+**Purpose:** Generate task suggestions from roadmap
+**Status:** Implemented (v0.6.0)
 ```typescript
 Request:  {
   phase_number?: number,
+  milestone_name?: string,
   provider?: string
 }
+Response: { suggestions: TaskSuggestion[] }
+```
+
+### POST /api/v1/projects/:id/create-tasks
+**Purpose:** Create tasks from approved suggestions
+**Status:** Implemented (v0.6.0)
+```typescript
+Request:  {
+  task_suggestions: TaskSuggestion[]
+}
+Response: { tasks: Task[], created_count: number }
+```
+
+### GET /api/v1/projects/:id/tasks
+**Purpose:** Get all tasks linked to project
+**Status:** Implemented (v0.6.0)
+```typescript
+Query:    { status?: TaskStatus }
+Response: { tasks: Task[] }
+```
+
+### GET /api/v1/projects/:id/tasks/grouped
+**Purpose:** Get tasks grouped by roadmap phase
+**Status:** Implemented (v0.6.0)
+```typescript
 Response: {
-  tasks: TaskSuggestion[]
+  phases: {
+    phase_number: number,
+    phase_name: string,
+    tasks: Task[]
+  }[]
+}
+```
+
+### GET /api/v1/projects/:id/progress
+**Purpose:** Get project progress metrics
+**Status:** Implemented (v0.6.0)
+```typescript
+Response: {
+  overall_progress: number,
+  phases: {
+    phase_number: number,
+    phase_name: string,
+    total_tasks: number,
+    completed_tasks: number,
+    progress: number
+  }[]
 }
 ```
 
@@ -447,21 +666,32 @@ Response: {
 ## Type Definitions
 
 ```typescript
+// Enums
+type ProjectStatus = 'IDEATION' | 'PLANNING' | 'IN_PROGRESS' | 'ON_HOLD' | 'COMPLETED' | 'ARCHIVED';
+type TaskStatus = 'TODO' | 'IN_PROGRESS' | 'COMPLETED' | 'PAUSED';
+type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+type ResearchType = 'GENERAL' | 'COMPETITOR' | 'MARKET' | 'TECHNICAL';
+type ResearchStatus = 'DRAFT' | 'GENERATING' | 'COMPLETED' | 'ARCHIVED';
+type DayType = 'FOCUS_DAY' | 'HEAVY_MEETING_DAY' | 'LIGHT_DAY' | 'DEADLINE_DAY' | 'CUSTOM';
+
+// Core Types
 interface User {
   id: string;
   email: string;
-  name: string;
-  avatar_url?: string;
+  full_name: string;
+  is_active: boolean;
   created_at: datetime;
+  updated_at: datetime;
 }
 
 interface Task {
   id: string;
   title: string;
   description?: string;
-  status: 'pending' | 'in_progress' | 'completed';
-  priority: 'low' | 'medium' | 'high';
+  status: TaskStatus;
+  priority: TaskPriority;
   due_date?: date;
+  project_id?: string;
   google_task_id?: string;
   created_at: datetime;
   updated_at: datetime;
@@ -471,10 +701,10 @@ interface Meeting {
   id: string;
   title: string;
   description?: string;
-  start_time: datetime;
-  end_time: datetime;
+  datetime_start: datetime;
+  datetime_end: datetime;
+  location?: string;
   google_event_id?: string;
-  summary?: string;
   created_at: datetime;
 }
 
@@ -482,43 +712,188 @@ interface Journal {
   id: string;
   content: string;
   mood?: string;
-  summary?: string;
-  sentiment_score?: number;
+  mood_score?: number;
+  sentiment?: string;
   created_at: datetime;
 }
 
-interface Suggestion {
-  type: 'focus' | 'schedule' | 'break' | 'coaching';
-  message: string;
-  priority: number;
-  related_task_id?: string;
-}
-
-// v0.2.0 AI Types
-interface ProviderStatus {
+// Project Types
+interface Project {
+  id: string;
+  user_id: string;
   name: string;
-  configured: boolean;
-  is_default: boolean;
-}
-
-interface ParsedTask {
-  title: string;
   description?: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  due_date?: string;
-  estimated_minutes?: number;
-  tags: string[];
-  confidence: number;
+  goals?: string[];
+  status: ProjectStatus;
+  ai_context_summary?: string;
+  color?: string;
+  icon?: string;
+  created_at: datetime;
+  updated_at: datetime;
 }
 
-interface JournalInsights {
-  mood_trend: 'improving' | 'stable' | 'declining';
-  dominant_mood: string;
-  recurring_themes: string[];
-  positive_patterns: string[];
-  areas_of_concern: string[];
-  suggestions: string[];
+interface ProjectListItem {
+  id: string;
+  name: string;
+  description?: string;
+  status: ProjectStatus;
+  color?: string;
+  icon?: string;
+  task_count: number;
+  created_at: datetime;
+}
+
+interface ChatMessage {
+  id: string;
+  project_id: string;
+  role: 'USER' | 'ASSISTANT' | 'SYSTEM';
+  content: string;
+  is_condensed: boolean;
+  created_at: datetime;
+}
+
+interface ResearchArtifact {
+  id: string;
+  project_id: string;
+  research_type: ResearchType;
+  status: ResearchStatus;
+  title: string;
+  content: ResearchArtifactContent;
+  roadmap_references: RoadmapReference[];
+  created_at: datetime;
+  updated_at: datetime;
+}
+
+interface ResearchArtifactContent {
   summary: string;
+  key_findings: string[];
+  opportunities?: string[];
+  challenges?: string[];
+  recommendations: string[];
+  resources?: string[];
+  competitors?: CompetitorInfo[];  // For COMPETITOR type
+  market_data?: MarketData[];      // For MARKET type
+  technical_specs?: TechnicalSpec[]; // For TECHNICAL type
+}
+
+interface RoadmapReference {
+  phase_number?: number;
+  milestone_name?: string;
+  linked_at: datetime;
+}
+
+// Roadmap Types
+interface Roadmap {
+  id: string;
+  project_id: string;
+  phases: Phase[];
+  risks: Risk[];
+  dependencies: Dependency[];
+  recommendations?: string;
+  version: number;
+  created_at: datetime;
+  updated_at: datetime;
+}
+
+interface Phase {
+  number: number;
+  name: string;
+  description: string;
+  milestones: Milestone[];
+  order: number;
+}
+
+interface Milestone {
+  name: string;
+  description: string;
+  suggested_tasks: SuggestedTask[];
+  estimated_effort?: string;
+}
+
+interface SuggestedTask {
+  title: string;
+  description: string;
+  effort: 'small' | 'medium' | 'large';
+  priority: TaskPriority;
+}
+
+interface Risk {
+  description: string;
+  impact: 'LOW' | 'MEDIUM' | 'HIGH';
+  mitigation: string;
+}
+
+interface Dependency {
+  from_phase: number;
+  to_phase: number;
+  description?: string;
+}
+
+interface TaskSuggestion {
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  estimated_hours?: number;
+  phase_number?: number;
+  milestone_name?: string;
+  tags?: string[];
+}
+
+// Custom Plan Builder Types
+interface TaskWithSuggestion {
+  task: Task;
+  suggestion: TaskSuggestion;
+}
+
+interface TaskSuggestion {
+  reasoning: string;
+  time_slot: string;
+  energy_match: 'high' | 'medium' | 'low';
+  priority_score: number;
+}
+
+interface MeetingWithSuggestion {
+  meeting: Meeting;
+  prep_suggestion: MeetingPrepSuggestion;
+}
+
+interface MeetingPrepSuggestion {
+  prep_time_minutes: number;
+  reasoning: string;
+}
+
+interface MeetingSelection {
+  meeting_id: string;
+  include_prep: boolean;
+  custom_prep_minutes?: number;
+}
+
+interface JournalContextSummary {
+  recent_mood: string;
+  energy_trend: 'high' | 'medium' | 'low' | 'unknown';
+  themes: string[];
+  workload_recommendation: 'light' | 'standard' | 'full';
+}
+
+interface PatternSummary {
+  productive_hours: string[];
+  avg_tasks_per_day: number;
+  completion_rate: number;
+  success_patterns: string[];
+}
+
+interface ContextRecommendations {
+  recommended_task_count: number;
+  energy_level: string;
+  focus_areas: string[];
+  warnings: string[];
+}
+
+interface TaskPriorityWithReasoning {
+  task_id: string;
+  priority_order: number;
+  reasoning: string;
+  suggested_time: string;
 }
 
 interface TimeBlock {
@@ -528,14 +903,62 @@ interface TimeBlock {
   type: 'task' | 'meeting' | 'break' | 'focus';
   task_id?: string;
   meeting_id?: string;
+  energy_level?: 'high' | 'medium' | 'low';
+}
+
+interface BreakBlock {
+  start_time: string;
+  duration_minutes: number;
+  type: 'short' | 'lunch' | 'refresh';
+}
+
+interface PlanTemplate {
+  id: string;
+  user_id: string;
+  name: string;
+  description?: string;
+  day_type: DayType;
+  template_data: object;
+  preferences: object;
+  times_used: number;
+  last_used_at?: datetime;
+  created_at: datetime;
+}
+
+// AI Types
+interface ProviderStatus {
+  name: string;
+  configured: boolean;
+  is_default: boolean;
+}
+
+interface ParsedTask {
+  title: string;
+  description?: string;
+  priority: TaskPriority;
+  due_date?: string;
+  estimated_minutes?: number;
+  tags: string[];
+  confidence: number;
+}
+
+interface JournalInsights {
+  themes: string[];
+  mood_score: number;
+  energy_indicators: string[];
+  action_suggestions: string[];
+  patterns: string[];
 }
 
 interface DailyPlan {
-  date: string;
-  summary: string;
+  id: string;
+  user_id: string;
+  plan_date: date;
+  plan_content: object;
+  task_priorities: TaskPriorityWithReasoning[];
   time_blocks: TimeBlock[];
-  priorities: string[];
-  suggestions: string[];
+  created_at: datetime;
+  updated_at: datetime;
 }
 
 interface WeeklySummary {
@@ -556,85 +979,11 @@ interface MoodDataPoint {
   mood: string;
   score: number;
 }
-
-// v0.6.0 Project Intelligence Types
-interface Project {
-  id: string;
-  user_id: string;
-  name: string;
-  description?: string;
-  goals?: string[];
-  status: 'active' | 'completed' | 'on_hold';
-  ai_context?: object;
-  metadata?: object;
-  created_at: datetime;
-  updated_at: datetime;
-}
-
-interface ProjectChatMessage {
-  id: string;
-  project_id: string;
-  role: 'user' | 'assistant';
-  message: string;
-  ai_provider?: string;
-  created_at: datetime;
-}
-
-interface Phase {
-  number: number;
-  name: string;
-  description: string;
-  duration_weeks: number;
-  deliverables: string[];
-  dependencies: number[];
-}
-
-interface Milestone {
-  name: string;
-  phase_number: number;
-  description: string;
-  target_date?: string;
-  success_criteria: string[];
-}
-
-interface Risk {
-  title: string;
-  severity: 'low' | 'medium' | 'high';
-  description: string;
-  mitigation: string;
-}
-
-interface ProjectRoadmap {
-  id: string;
-  project_id: string;
-  phases: Phase[];
-  milestones: Milestone[];
-  risks: Risk[];
-  success_metrics: string[];
-  estimated_duration_weeks: number;
-  ai_provider?: string;
-  created_at: datetime;
-  updated_at: datetime;
-}
-
-interface ResearchReport {
-  title: string;
-  summary: string;
-  key_findings: string[];
-  opportunities: string[];
-  challenges: string[];
-  recommendations: string[];
-  resources: string[];
-  generated_at: datetime;
-}
-
-interface TaskSuggestion {
-  title: string;
-  description: string;
-  priority: 'low' | 'medium' | 'high' | 'urgent';
-  estimated_hours: number;
-  phase_number: number;
-  dependencies?: string[];
-  tags: string[];
-}
 ```
+
+---
+
+## Last Updated
+**Date:** 2025-12-03
+**By:** docs-agent
+**Changes:** Added Custom Plan Builder API contracts, updated Project API with research artifacts and advanced features, updated type definitions

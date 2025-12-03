@@ -1,11 +1,12 @@
 import { Link, Outlet, useLocation } from "react-router-dom";
-import { Home, CheckSquare, Calendar, BookOpen, Sparkles, BarChart3, Settings, Info, Command, LogOut, User, Wind, Briefcase } from "lucide-react";
+import { Home, CheckSquare, Sparkles, Command, LogOut, User, Wind, Briefcase } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
 import { SyncStatusBadge } from "@/components/google";
 import { CommandPalette } from "@/components/CommandPalette";
 import { getShortcutDisplay } from "@/hooks/useKeyboardShortcuts";
 import { Button } from "@/components/ui/button";
+import { MoreMenu } from "@/components/layout/MoreMenu";
 
 // Zephyr Logo Component - Placeholder until AI-generated logo is ready
 function ZephyrLogo({ className }: { className?: string }) {
@@ -21,16 +22,12 @@ function ZephyrLogo({ className }: { className?: string }) {
   );
 }
 
-const navItems = [
-  { path: "/app", label: "Dashboard", icon: Home },
+// Primary navigation - always visible (reduced from 9 to 4)
+const primaryNavItems = [
+  { path: "/app", label: "Home", icon: Home },
   { path: "/app/tasks", label: "Tasks", icon: CheckSquare },
-  { path: "/app/calendar", label: "Calendar", icon: Calendar },
-  { path: "/app/journal", label: "Journal", icon: BookOpen },
-  { path: "/app/projects", label: "Projects", icon: Briefcase, isAI: true },
   { path: "/app/planner", label: "Planner", icon: Sparkles, isAI: true },
-  { path: "/app/insights", label: "Insights", icon: BarChart3, isAI: true },
-  { path: "/app/settings", label: "Settings", icon: Settings },
-  { path: "/app/about", label: "About", icon: Info },
+  { path: "/app/projects", label: "Projects", icon: Briefcase, isAI: true },
 ];
 
 export function Layout() {
@@ -77,7 +74,7 @@ export function Layout() {
                 </kbd>
               </button>
 
-              {navItems.map((item) => {
+              {primaryNavItems.map((item) => {
                 const Icon = item.icon;
                 const isActive = location.pathname === item.path;
                 return (
@@ -100,6 +97,9 @@ export function Layout() {
                   </Link>
                 );
               })}
+
+              {/* More dropdown for secondary features */}
+              <MoreMenu />
 
               {/* User Menu */}
               <div className="flex items-center gap-2 ml-2 pl-2 border-l border-border">

@@ -1,6 +1,7 @@
 import { useState, useCallback } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Sparkles, Loader2, Check, X, Calendar, Flag } from "lucide-react";
+import { useAIOperation } from "@/hooks/useAIOperation";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AICard, AICardContent, AICardDescription, AICardHeader, AICardTitle } from "@/components/ui/ai-card";
@@ -8,6 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { aiService, type ParsedTask } from "@/services/aiService";
 import type { Task } from "@/services/taskService";
 import { cn } from "@/lib/utils";
+import { PRIORITY_CONFIG } from "@/lib/constants";
+import { formatDateTime } from "@/lib/dateUtils";
 
 interface SmartTaskInputProps {
   onTaskCreated?: (task: Task) => void;
@@ -15,21 +18,16 @@ interface SmartTaskInputProps {
   className?: string;
 }
 
-const priorityConfig = {
-  low: { color: "bg-priority-low", label: "Low" },
-  medium: { color: "bg-priority-medium", label: "Medium" },
-  high: { color: "bg-priority-high", label: "High" },
-  urgent: { color: "bg-priority-urgent", label: "Urgent" },
-};
-
 export function SmartTaskInput({ onTaskCreated, onClose, className }: SmartTaskInputProps) {
   const queryClient = useQueryClient();
   const [input, setInput] = useState("");
   const [parsedPreview, setParsedPreview] = useState<ParsedTask | null>(null);
   const [showPreview, setShowPreview] = useState(false);
 
-  // Parse task mutation (for preview)
-  const parseMutation = useMutation({
+  // Parse task mutation (for preview) - uses global AI loading indicator
+  const parseMutation = useAIOperation({
+    type: "parse-task",
+    message: "Parsing task...",
     mutationFn: (text: string) => aiService.parseTask(text),
     onSuccess: (data) => {
       setParsedPreview(data);
@@ -41,8 +39,10 @@ export function SmartTaskInput({ onTaskCreated, onClose, className }: SmartTaskI
     },
   });
 
-  // Create task mutation (actually creates the task)
-  const createMutation = useMutation({
+  // Create task mutation (actually creates the task) - uses global AI loading indicator
+  const createMutation = useAIOperation({
+    type: "create-task",
+    message: "Creating task...",
     mutationFn: (text: string) => aiService.createTaskFromText(text),
     onSuccess: (task) => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
@@ -81,21 +81,6 @@ export function SmartTaskInput({ onTaskCreated, onClose, className }: SmartTaskI
       } else {
         handleParse();
       }
-    }
-  };
-
-  const formatDate = (dateStr: string | null) => {
-    if (!dateStr) return null;
-    try {
-      return new Date(dateStr).toLocaleDateString(undefined, {
-        weekday: "short",
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      });
-    } catch {
-      return dateStr;
     }
   };
 
@@ -162,11 +147,11 @@ export function SmartTaskInput({ onTaskCreated, onClose, className }: SmartTaskI
                   <div
                     className={cn(
                       "h-2.5 w-2.5 rounded-full",
-                      priorityConfig[parsedPreview.priority]?.color || "bg-gray-500"
+                      PRIORITY_CONFIG[parsedPreview.priority]?.color || "bg-gray-500"
                     )}
                   />
                   <span className="text-sm">
-                    {priorityConfig[parsedPreview.priority]?.label || parsedPreview.priority}
+                    {PRIORITY_CONFIG[parsedPreview.priority]?.label || parsedPreview.priority}
                   </span>
                 </div>
 
@@ -174,7 +159,7 @@ export function SmartTaskInput({ onTaskCreated, onClose, className }: SmartTaskI
                   <div className="flex items-center gap-2">
                     <Calendar className="h-4 w-4 text-muted-foreground" />
                     <span className="text-sm">
-                      {formatDate(parsedPreview.due_date)}
+                      {formatDateTime(parsedPreview.due_date)}
                     </span>
                   </div>
                 )}

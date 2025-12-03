@@ -2,13 +2,16 @@
 
 import uuid
 from datetime import datetime
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+
+if TYPE_CHECKING:
+    from app.models.project import Project
 
 
 class Meeting(Base):
@@ -21,6 +24,11 @@ class Meeting(Base):
     # Foreign key to user (nullable for backward compatibility)
     user_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+
+    # Optional foreign key to project (meetings can be linked to projects)
+    project_id: Mapped[Optional[int]] = mapped_column(
+        Integer, ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True
     )
 
     title: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -41,6 +49,7 @@ class Meeting(Base):
 
     # Relationships
     user: Mapped[Optional["User"]] = relationship("User", back_populates="meetings")
+    project: Mapped[Optional["Project"]] = relationship("Project", back_populates="meetings")
 
     def __repr__(self) -> str:
         return f"<Meeting(id={self.id}, title='{self.title}', datetime={self.datetime_start})>"

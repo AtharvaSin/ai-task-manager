@@ -14,6 +14,7 @@ from app.database import Base
 if TYPE_CHECKING:
     from app.models.user import User
     from app.models.task import Task
+    from app.models.meeting import Meeting
     from app.models.project_chat import ProjectChatMessage
     from app.models.project_roadmap import ProjectRoadmap
 
@@ -81,6 +82,7 @@ class Project(Base):
         "ProjectRoadmap", back_populates="project", uselist=False, cascade="all, delete-orphan"
     )
     tasks: Mapped[List["Task"]] = relationship("Task", back_populates="project")
+    meetings: Mapped[List["Meeting"]] = relationship("Meeting", back_populates="project")
 
     def __repr__(self) -> str:
         return f"<Project(id={self.id}, name='{self.name}', status={self.status})>"
