@@ -89,7 +89,7 @@ The project uses file-based memory for context across sessions:
 
 ### Integrations
 - Google Calendar/Tasks/Sheets APIs
-- Claude API (claude-sonnet-4-20250514)
+- Claude API (claude-3-sonnet-20240229)
 - Google OAuth2
 
 ### Infrastructure

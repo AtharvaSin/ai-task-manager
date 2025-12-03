@@ -5,7 +5,7 @@ from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.models.task import TaskPriority, TaskStatus
+from app.models.task import TaskPriority, TaskStatus, TaskSource
 
 
 class TaskBase(BaseModel):
@@ -21,7 +21,8 @@ class TaskBase(BaseModel):
 class TaskCreate(TaskBase):
     """Schema for creating a new task."""
 
-    pass
+    source: TaskSource = TaskSource.MANUAL
+    project_id: Optional[int] = None
 
 
 class TaskUpdate(BaseModel):
@@ -40,5 +41,16 @@ class TaskRead(TaskBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    source: TaskSource = TaskSource.MANUAL
+    project_id: Optional[int] = None
+    roadmap_phase: Optional[str] = None
+    roadmap_milestone: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+
+
+class TaskReadWithProject(TaskRead):
+    """Schema for reading a task with project details."""
+
+    project_name: Optional[str] = None
+    project_color: Optional[str] = None

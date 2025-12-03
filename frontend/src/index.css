@@ -151,6 +151,19 @@
     background: hsl(var(--ai-primary) / 0.2);
   }
 
+  /* AI Loading Indicator Shimmer Bar */
+  .ai-loading-shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent,
+      hsl(var(--ai-gradient-start)),
+      hsl(var(--ai-gradient-end)),
+      transparent
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s linear infinite;
+  }
+
   /* Priority left-border indicators */
   .priority-indicator-low {
     border-left: 3px solid hsl(var(--priority-low));

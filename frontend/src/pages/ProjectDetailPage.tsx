@@ -2,23 +2,23 @@ import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
+import { useAIOperation } from "@/hooks/useAIOperation";
 import {
   ArrowLeft,
   MessageSquare,
-  FileText,
-  Map,
-  CheckSquare,
   Send,
   Sparkles,
-  RefreshCw,
   Loader2,
-  BookOpen,
   AlertTriangle,
   Target,
   ChevronDown,
   ChevronRight,
   Plus,
-  Check,
+  Hammer,
+  Library,
+  Map,
+  FileText,
+  CheckSquare,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -30,16 +30,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AICard } from "@/components/ui/ai-card";
+import { ResearchLibrary, ResearchDetailView } from "@/components/project";
 
 import {
   projectService,
   type Project,
   type ChatMessage,
-  type ResearchReport,
-  type Roadmap,
+  type ResearchArtifact,
   type Phase,
   type TaskSuggestion,
+  type EnhancedChatResponse,
+  type ChatCommandResult,
 } from "@/services";
+import { CommandPreview } from "@/components/project/CommandPreview";
 
 // Status badge colors
 const statusColors: Record<string, string> = {
@@ -54,8 +57,7 @@ const statusColors: Record<string, string> = {
 export function ProjectDetailPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState("chat");
+  const [activeTab, setActiveTab] = useState("build");
 
   const id = parseInt(projectId || "0", 10);
 
@@ -109,10 +111,7 @@ export function ProjectDetailPage() {
             <div>
               <h1 className="text-2xl font-bold text-foreground">{project.name}</h1>
               <div className="flex items-center gap-2 mt-1">
-                <Badge
-                  variant="outline"
-                  className={statusColors[project.status]}
-                >
+                <Badge variant="outline" className={statusColors[project.status]}>
                   {project.status.replace("_", " ")}
                 </Badge>
                 {project.description && (
@@ -126,41 +125,25 @@ export function ProjectDetailPage() {
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Simplified 2-Tab Interface */}
       <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList className="grid w-full grid-cols-4 lg:w-auto lg:inline-flex">
-          <TabsTrigger value="chat" className="gap-2">
-            <MessageSquare className="h-4 w-4" />
-            <span className="hidden sm:inline">Chat</span>
+        <TabsList className="grid w-full grid-cols-2 lg:w-auto lg:inline-flex">
+          <TabsTrigger value="build" className="gap-2">
+            <Hammer className="h-4 w-4" />
+            Build
           </TabsTrigger>
-          <TabsTrigger value="research" className="gap-2">
-            <FileText className="h-4 w-4" />
-            <span className="hidden sm:inline">Research</span>
-          </TabsTrigger>
-          <TabsTrigger value="roadmap" className="gap-2">
-            <Map className="h-4 w-4" />
-            <span className="hidden sm:inline">Roadmap</span>
-          </TabsTrigger>
-          <TabsTrigger value="tasks" className="gap-2">
-            <CheckSquare className="h-4 w-4" />
-            <span className="hidden sm:inline">Tasks</span>
+          <TabsTrigger value="library" className="gap-2">
+            <Library className="h-4 w-4" />
+            Library
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="chat" className="mt-6">
-          <ChatTab projectId={id} project={project} />
+        <TabsContent value="build" className="mt-6">
+          <BuildTab projectId={id} project={project} />
         </TabsContent>
 
-        <TabsContent value="research" className="mt-6">
-          <ResearchTab projectId={id} project={project} />
-        </TabsContent>
-
-        <TabsContent value="roadmap" className="mt-6">
-          <RoadmapTab projectId={id} project={project} />
-        </TabsContent>
-
-        <TabsContent value="tasks" className="mt-6">
-          <TasksTab projectId={id} />
+        <TabsContent value="library" className="mt-6">
+          <LibraryTab projectId={id} project={project} />
         </TabsContent>
       </Tabs>
     </div>
@@ -168,33 +151,133 @@ export function ProjectDetailPage() {
 }
 
 // =============================================================================
-// Chat Tab
+// Build Tab - Chat + Roadmap Combined
 // =============================================================================
 
-function ChatTab({ projectId, project }: { projectId: number; project: Project }) {
+function BuildTab({ projectId, project }: { projectId: number; project: Project }) {
   const queryClient = useQueryClient();
   const [message, setMessage] = useState("");
+  const [expandedPhases, setExpandedPhases] = useState<Set<number>>(new Set([0]));
+  const [pendingCommand, setPendingCommand] = useState<ChatCommandResult | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   // Fetch chat history
-  const { data: chatHistory, isLoading } = useQuery({
+  const { data: chatHistory, isLoading: chatLoading } = useQuery({
     queryKey: ["project-chat", projectId],
     queryFn: () => projectService.getChatHistory(projectId),
   });
 
-  // Send message mutation
-  const sendMutation = useMutation({
-    mutationFn: (content: string) => projectService.sendMessage(projectId, content),
-    onSuccess: () => {
+  // Fetch roadmap
+  const { data: roadmap, isLoading: roadmapLoading } = useQuery({
+    queryKey: ["project-roadmap", projectId],
+    queryFn: () => projectService.getRoadmap(projectId),
+    retry: false,
+  });
+
+  // Send smart message mutation (with command detection)
+  const sendMutation = useAIOperation({
+    type: "project-chat",
+    message: "Thinking...",
+    mutationFn: (content: string) => projectService.sendSmartMessage(projectId, content),
+    onSuccess: (data: EnhancedChatResponse) => {
       queryClient.invalidateQueries({ queryKey: ["project-chat", projectId] });
       setMessage("");
+      // Check if a command was detected
+      if (data.command_result && data.command_result.status === "pending") {
+        setPendingCommand(data.command_result);
+      }
     },
     onError: (error: AxiosError) => {
-      // Handle timeout errors
       if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
-        toast.error("Request timed out. Please try again with a shorter message.");
+        toast.error("Request timed out. Please try again.");
         return;
       }
       toast.error(`Failed to send message: ${error.message}`);
+    },
+  });
+
+  // Command confirmation handler
+  const handleConfirmCommand = async (linkToProject?: boolean) => {
+    if (!pendingCommand?.command_id) return;
+
+    setIsConfirming(true);
+    try {
+      const result = await projectService.confirmCommand(projectId, {
+        command_id: pendingCommand.command_id,
+        action: "confirm",
+        link_to_project: linkToProject,
+      });
+
+      if (result.success) {
+        toast.success(result.message);
+        // Invalidate relevant queries based on what was created
+        queryClient.invalidateQueries({ queryKey: ["project-chat", projectId] });
+        if (result.created_entity_type === "task") {
+          queryClient.invalidateQueries({ queryKey: ["tasks"] });
+          queryClient.invalidateQueries({ queryKey: ["project-tasks", projectId] });
+        } else if (result.created_entity_type === "meeting") {
+          queryClient.invalidateQueries({ queryKey: ["meetings"] });
+        } else if (result.created_entity_type === "journal") {
+          queryClient.invalidateQueries({ queryKey: ["journals"] });
+        } else if (result.created_entity_type === "roadmap") {
+          queryClient.invalidateQueries({ queryKey: ["project-roadmap", projectId] });
+        } else if (result.created_entity_type === "research") {
+          queryClient.invalidateQueries({ queryKey: ["project-research-artifacts", projectId] });
+        }
+      } else {
+        toast.error(result.error || "Failed to execute command");
+      }
+    } catch (error) {
+      toast.error("Failed to confirm command");
+    } finally {
+      setIsConfirming(false);
+      setPendingCommand(null);
+    }
+  };
+
+  const handleCancelCommand = async () => {
+    if (!pendingCommand?.command_id) return;
+
+    try {
+      await projectService.confirmCommand(projectId, {
+        command_id: pendingCommand.command_id,
+        action: "cancel",
+      });
+      toast.info("Command cancelled");
+    } catch (error) {
+      // Silently handle cancel errors
+    }
+    setPendingCommand(null);
+  };
+
+  const handleEditCommand = () => {
+    // For now, just cancel and let user retype
+    // In future, could open an edit modal
+    handleCancelCommand();
+    toast.info("Edit your message and try again");
+  };
+
+  // Generate roadmap mutation
+  const generateMutation = useAIOperation({
+    type: "generate-roadmap",
+    message: "Building roadmap...",
+    mutationFn: (regenerate: boolean) => projectService.generateRoadmap(projectId, regenerate),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project-roadmap", projectId] });
+      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
+      toast.success("Roadmap generated!");
+    },
+    onError: (error: AxiosError) => {
+      if (error.response?.status === 409) {
+        queryClient.invalidateQueries({ queryKey: ["project-roadmap", projectId] });
+        toast.info("Roadmap already exists. Refreshing...");
+        return;
+      }
+      if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
+        toast.error("Request timed out. Please wait and refresh.");
+        return;
+      }
+      toast.error(`Failed to generate roadmap: ${error.message}`);
     },
   });
 
@@ -203,37 +286,45 @@ function ChatTab({ projectId, project }: { projectId: number; project: Project }
     sendMutation.mutate(message);
   };
 
+  const togglePhase = (index: number) => {
+    const newExpanded = new Set(expandedPhases);
+    if (newExpanded.has(index)) {
+      newExpanded.delete(index);
+    } else {
+      newExpanded.add(index);
+    }
+    setExpandedPhases(newExpanded);
+  };
+
   const messages = chatHistory?.messages || [];
+  const hasRoadmap = roadmap && roadmap.phases.length > 0;
 
   return (
-    <div className="space-y-4">
-      <AICard showBadge>
+    <div className="grid gap-6 lg:grid-cols-2">
+      {/* Chat Section */}
+      <AICard showBadge className="h-fit">
         <CardHeader className="pb-2">
           <CardTitle className="text-lg flex items-center gap-2">
             <MessageSquare className="h-5 w-5" />
-            AI Chat
+            Project Chat
           </CardTitle>
           <CardDescription>
-            Discuss your project with Zephyr AI to build context and understanding
+            Discuss ideas with AI to build context
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {/* Messages */}
-          <ScrollArea className="h-[400px] pr-4 mb-4">
-            {isLoading ? (
+          <ScrollArea className="h-[300px] pr-4 mb-4">
+            {chatLoading ? (
               <div className="flex justify-center py-8">
                 <Loader2 className="h-6 w-6 animate-spin" />
               </div>
             ) : messages.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">
                 <Sparkles className="h-8 w-8 mx-auto mb-2 text-accent" />
-                <p>Start a conversation about your project!</p>
-                <p className="text-sm mt-1">
-                  Ask questions, share ideas, or get suggestions.
-                </p>
+                <p>Start a conversation!</p>
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {messages.map((msg) => (
                   <ChatBubble key={msg.id} message={msg} />
                 ))}
@@ -248,30 +339,130 @@ function ChatTab({ projectId, project }: { projectId: number; project: Project }
             )}
           </ScrollArea>
 
-          {/* Input */}
+          {/* Command Preview - Shows when a command is detected */}
+          {pendingCommand && pendingCommand.status === "pending" && (
+            <div className="mb-4">
+              <CommandPreview
+                commandResult={pendingCommand}
+                onConfirm={handleConfirmCommand}
+                onEdit={handleEditCommand}
+                onCancel={handleCancelCommand}
+                isLoading={isConfirming}
+                projectColor={project.color}
+              />
+            </div>
+          )}
+
           <div className="flex gap-2">
             <Input
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Ask about your project..."
+              placeholder={pendingCommand ? "Confirm or cancel the command above..." : "Ask about your project or give a command..."}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
                   e.preventDefault();
                   handleSend();
                 }
               }}
-              disabled={sendMutation.isPending}
+              disabled={sendMutation.isPending || !!pendingCommand}
             />
             <Button
               onClick={handleSend}
-              disabled={!message.trim() || sendMutation.isPending}
+              disabled={!message.trim() || sendMutation.isPending || !!pendingCommand}
               variant="ai"
+              size="icon"
             >
               <Send className="h-4 w-4" />
             </Button>
           </div>
         </CardContent>
       </AICard>
+
+      {/* Roadmap Section */}
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <Map className="h-5 w-5 text-accent" />
+              Roadmap
+            </h3>
+            <p className="text-sm text-muted-foreground">
+              AI-generated execution plan
+            </p>
+          </div>
+          <Button
+            variant="ai"
+            size="sm"
+            onClick={() => generateMutation.mutate(hasRoadmap)}
+            disabled={generateMutation.isPending}
+          >
+            {generateMutation.isPending ? (
+              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+            ) : (
+              <Sparkles className="h-4 w-4 mr-2" />
+            )}
+            {hasRoadmap ? "Regenerate" : "Generate"}
+          </Button>
+        </div>
+
+        {roadmapLoading ? (
+          <Card>
+            <CardContent className="py-8 flex justify-center">
+              <Loader2 className="h-6 w-6 animate-spin" />
+            </CardContent>
+          </Card>
+        ) : !hasRoadmap ? (
+          <Card>
+            <CardContent className="py-8 text-center">
+              <Map className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+              <p className="text-muted-foreground text-sm">
+                Generate a roadmap from your chat context
+              </p>
+            </CardContent>
+          </Card>
+        ) : (
+          <ScrollArea className="h-[400px]">
+            <div className="space-y-3 pr-4">
+              {roadmap.phases.map((phase, index) => (
+                <CompactPhaseCard
+                  key={index}
+                  phase={phase}
+                  index={index}
+                  isExpanded={expandedPhases.has(index)}
+                  onToggle={() => togglePhase(index)}
+                  projectId={projectId}
+                />
+              ))}
+
+              {roadmap.risks.length > 0 && (
+                <Card className="border-yellow-200">
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4 text-yellow-500" />
+                      Risks
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="pt-0">
+                    <div className="space-y-2">
+                      {roadmap.risks.slice(0, 3).map((risk, i) => (
+                        <div key={i} className="text-sm">
+                          <Badge
+                            variant={risk.impact === "high" ? "destructive" : "secondary"}
+                            className="text-xs mr-2"
+                          >
+                            {risk.impact}
+                          </Badge>
+                          {risk.risk}
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
+          </ScrollArea>
+        )}
+      </div>
     </div>
   );
 }
@@ -283,7 +474,7 @@ function ChatBubble({ message }: { message: ChatMessage }) {
   if (isSystem) {
     return (
       <div className="flex justify-center">
-        <div className="bg-muted text-muted-foreground text-sm px-4 py-2 rounded-lg max-w-[80%]">
+        <div className="bg-muted text-muted-foreground text-xs px-3 py-1 rounded-lg">
           {message.content}
         </div>
       </div>
@@ -293,442 +484,67 @@ function ChatBubble({ message }: { message: ChatMessage }) {
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div
-        className={`max-w-[80%] rounded-lg px-4 py-2 ${
+        className={`max-w-[85%] rounded-lg px-3 py-2 text-sm ${
           isUser
             ? "bg-primary text-primary-foreground"
             : "bg-secondary text-secondary-foreground"
         }`}
       >
         <p className="whitespace-pre-wrap">{message.content}</p>
-        <p className="text-xs opacity-70 mt-1">
-          {new Date(message.created_at).toLocaleTimeString()}
-        </p>
       </div>
     </div>
   );
 }
 
-// =============================================================================
-// Research Tab
-// =============================================================================
-
-function ResearchTab({ projectId, project }: { projectId: number; project: Project }) {
-  const queryClient = useQueryClient();
-
-  // Fetch research report
-  const { data: reportData, isLoading } = useQuery({
-    queryKey: ["project-research", projectId],
-    queryFn: () => projectService.getResearchReport(projectId),
-  });
-
-  // Generate mutation
-  const generateMutation = useMutation({
-    mutationFn: () => projectService.generateResearchReport(projectId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project-research", projectId] });
-      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-      toast.success("Research report generated!");
-    },
-    onError: (error: AxiosError) => {
-      // Handle timeout errors
-      if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
-        toast.error("Request timed out. The AI is still processing. Please wait and refresh.");
-        return;
-      }
-      toast.error(`Failed to generate report: ${error.message}`);
-    },
-  });
-
-  const report = reportData?.report;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-semibold flex items-center gap-2">
-            <BookOpen className="h-5 w-5 text-accent" />
-            Research Report
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            AI-generated insights based on your project discussion
-          </p>
-        </div>
-        <Button
-          variant="ai"
-          onClick={() => generateMutation.mutate()}
-          disabled={generateMutation.isPending}
-        >
-          {generateMutation.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <RefreshCw className="h-4 w-4 mr-2" />
-          )}
-          {report ? "Regenerate" : "Generate Report"}
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <Card>
-          <CardContent className="py-8">
-            <div className="flex justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-          </CardContent>
-        </Card>
-      ) : !report ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <FileText className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="font-semibold mb-2">No research report yet</h3>
-            <p className="text-muted-foreground mb-4">
-              Chat with AI first to build context, then generate a report
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid gap-4">
-          {/* Executive Summary */}
-          <AICard>
-            <CardHeader>
-              <CardTitle className="text-lg">Executive Summary</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p>{report.executive_summary}</p>
-            </CardContent>
-          </AICard>
-
-          {/* Key Concepts */}
-          {report.key_concepts.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Key Concepts</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {report.key_concepts.map((concept, i) => (
-                    <div key={i} className="border-l-2 border-accent pl-4">
-                      <h4 className="font-semibold">{concept.term}</h4>
-                      <p className="text-sm text-muted-foreground">
-                        {concept.explanation}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Prerequisites & Related Topics */}
-          <div className="grid md:grid-cols-2 gap-4">
-            {report.prerequisites.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Prerequisites</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <ul className="list-disc list-inside space-y-1">
-                    {report.prerequisites.map((p, i) => (
-                      <li key={i} className="text-sm">{p}</li>
-                    ))}
-                  </ul>
-                </CardContent>
-              </Card>
-            )}
-
-            {report.related_topics.length > 0 && (
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-lg">Related Topics</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap gap-2">
-                    {report.related_topics.map((topic, i) => (
-                      <Badge key={i} variant="secondary">{topic}</Badge>
-                    ))}
-                  </div>
-                </CardContent>
-              </Card>
-            )}
-          </div>
-
-          {/* Challenges */}
-          {report.challenges.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500" />
-                  Potential Challenges
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {report.challenges.map((c, i) => (
-                    <div key={i} className="p-3 bg-secondary rounded-lg">
-                      <p className="font-medium">{c.challenge}</p>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        <span className="font-medium">Mitigation:</span> {c.mitigation}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Success Metrics */}
-          {report.success_metrics.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg">Success Metrics</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ul className="space-y-2">
-                  {report.success_metrics.map((metric, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <Check className="h-4 w-4 text-green-500 mt-0.5" />
-                      <span className="text-sm">{metric}</span>
-                    </li>
-                  ))}
-                </ul>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-// =============================================================================
-// Roadmap Tab
-// =============================================================================
-
-function RoadmapTab({ projectId, project }: { projectId: number; project: Project }) {
-  const queryClient = useQueryClient();
-  const [expandedPhases, setExpandedPhases] = useState<Set<number>>(new Set([0]));
-
-  // Fetch roadmap
-  const { data: roadmap, isLoading, error } = useQuery({
-    queryKey: ["project-roadmap", projectId],
-    queryFn: () => projectService.getRoadmap(projectId),
-    retry: false,
-  });
-
-  // Generate mutation
-  const generateMutation = useMutation({
-    mutationFn: (regenerate: boolean) => projectService.generateRoadmap(projectId, regenerate),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["project-roadmap", projectId] });
-      queryClient.invalidateQueries({ queryKey: ["project", projectId] });
-      toast.success("Roadmap generated!");
-    },
-    onError: (error: AxiosError) => {
-      // Handle 409 Conflict - roadmap already exists
-      if (error.response?.status === 409) {
-        // Refresh the roadmap data since it exists on the server
-        queryClient.invalidateQueries({ queryKey: ["project-roadmap", projectId] });
-        toast.info("Roadmap already exists. Refreshing...");
-        return;
-      }
-      // Handle timeout errors
-      if (error.code === "ECONNABORTED" || error.message?.includes("timeout")) {
-        toast.error("Request timed out. The AI is still processing. Please wait and refresh.");
-        return;
-      }
-      toast.error(`Failed to generate roadmap: ${error.message}`);
-    },
-  });
-
-  const togglePhase = (index: number) => {
-    const newExpanded = new Set(expandedPhases);
-    if (newExpanded.has(index)) {
-      newExpanded.delete(index);
-    } else {
-      newExpanded.add(index);
-    }
-    setExpandedPhases(newExpanded);
-  };
-
-  const hasRoadmap = roadmap && roadmap.phases.length > 0;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-xl font-semibold flex items-center gap-2">
-            <Map className="h-5 w-5 text-accent" />
-            Execution Roadmap
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            AI-generated plan with phases, milestones, and tasks
-          </p>
-        </div>
-        <Button
-          variant="ai"
-          onClick={() => generateMutation.mutate(hasRoadmap)}
-          disabled={generateMutation.isPending}
-        >
-          {generateMutation.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Sparkles className="h-4 w-4 mr-2" />
-          )}
-          {hasRoadmap ? "Regenerate" : "Generate Roadmap"}
-        </Button>
-      </div>
-
-      {isLoading ? (
-        <Card>
-          <CardContent className="py-8">
-            <div className="flex justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-          </CardContent>
-        </Card>
-      ) : !hasRoadmap ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Map className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="font-semibold mb-2">No roadmap yet</h3>
-            <p className="text-muted-foreground mb-4">
-              Generate a roadmap to see phases, milestones, and suggested tasks
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="space-y-4">
-          {/* Timeline */}
-          <div className="relative">
-            {roadmap.phases.map((phase, index) => (
-              <PhaseCard
-                key={index}
-                phase={phase}
-                index={index}
-                isExpanded={expandedPhases.has(index)}
-                onToggle={() => togglePhase(index)}
-                isLast={index === roadmap.phases.length - 1}
-                projectId={projectId}
-              />
-            ))}
-          </div>
-
-          {/* Risks */}
-          {roadmap.risks.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-lg flex items-center gap-2">
-                  <AlertTriangle className="h-5 w-5 text-yellow-500" />
-                  Identified Risks
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-2">
-                  {roadmap.risks.map((risk, i) => (
-                    <div key={i} className="flex items-start gap-3 p-3 bg-secondary rounded-lg">
-                      <Badge
-                        variant={
-                          risk.impact === "high"
-                            ? "destructive"
-                            : risk.impact === "medium"
-                            ? "default"
-                            : "secondary"
-                        }
-                      >
-                        {risk.impact}
-                      </Badge>
-                      <div>
-                        <p className="font-medium">{risk.risk}</p>
-                        <p className="text-sm text-muted-foreground">{risk.mitigation}</p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Recommendations */}
-          {roadmap.recommendations && (
-            <AICard>
-              <CardHeader>
-                <CardTitle className="text-lg">Recommendations</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <p>{roadmap.recommendations}</p>
-              </CardContent>
-            </AICard>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-function PhaseCard({
+function CompactPhaseCard({
   phase,
   index,
   isExpanded,
   onToggle,
-  isLast,
   projectId,
 }: {
   phase: Phase;
   index: number;
   isExpanded: boolean;
   onToggle: () => void;
-  isLast: boolean;
   projectId: number;
 }) {
   return (
-    <div className="relative pl-8">
-      {/* Timeline connector */}
-      {!isLast && (
-        <div className="absolute left-3 top-8 bottom-0 w-0.5 bg-border" />
-      )}
-
-      {/* Phase dot */}
-      <div className="absolute left-0 top-3 h-6 w-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
-        {index + 1}
-      </div>
-
-      <Card className="mb-4">
-        <CardHeader
-          className="cursor-pointer"
-          onClick={onToggle}
-        >
-          <div className="flex items-center justify-between">
-            <CardTitle className="text-lg">{phase.name}</CardTitle>
-            {isExpanded ? (
-              <ChevronDown className="h-5 w-5" />
-            ) : (
-              <ChevronRight className="h-5 w-5" />
-            )}
-          </div>
-          {phase.description && (
-            <CardDescription>{phase.description}</CardDescription>
-          )}
-        </CardHeader>
-
-        {isExpanded && (
-          <CardContent>
-            <div className="space-y-4">
-              {phase.milestones.map((milestone, mIndex) => (
-                <MilestoneItem
-                  key={mIndex}
-                  milestone={milestone}
-                  phaseName={phase.name}
-                  projectId={projectId}
-                />
-              ))}
+    <Card>
+      <CardHeader className="py-3 cursor-pointer" onClick={onToggle}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="h-6 w-6 rounded-full bg-primary flex items-center justify-center text-primary-foreground text-xs font-bold">
+              {index + 1}
             </div>
-          </CardContent>
-        )}
-      </Card>
-    </div>
+            <CardTitle className="text-sm">{phase.name}</CardTitle>
+          </div>
+          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+        </div>
+      </CardHeader>
+
+      {isExpanded && (
+        <CardContent className="pt-0">
+          {phase.description && (
+            <p className="text-sm text-muted-foreground mb-3">{phase.description}</p>
+          )}
+          <div className="space-y-2">
+            {phase.milestones.map((milestone, mIndex) => (
+              <CompactMilestone
+                key={mIndex}
+                milestone={milestone}
+                phaseName={phase.name}
+                projectId={projectId}
+              />
+            ))}
+          </div>
+        </CardContent>
+      )}
+    </Card>
   );
 }
 
-function MilestoneItem({
+function CompactMilestone({
   milestone,
   phaseName,
   projectId,
@@ -740,17 +556,15 @@ function MilestoneItem({
   const queryClient = useQueryClient();
   const [selectedTasks, setSelectedTasks] = useState<Set<number>>(new Set());
 
-  // Create tasks mutation
-  const createMutation = useMutation({
+  const createMutation = useAIOperation({
+    type: "create-project-tasks",
+    message: "Creating tasks...",
     mutationFn: (tasks: TaskSuggestion[]) =>
       projectService.createTasksFromSuggestions(projectId, tasks),
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["project-tasks", projectId] });
       toast.success(`Created ${data.created_count} tasks!`);
       setSelectedTasks(new Set());
-    },
-    onError: (error: Error) => {
-      toast.error(`Failed to create tasks: ${error.message}`);
     },
   });
 
@@ -767,52 +581,27 @@ function MilestoneItem({
   const createSelectedTasks = () => {
     const tasks = milestone.suggested_tasks
       .filter((_, i) => selectedTasks.has(i))
-      .map((t) => ({
-        ...t,
-        phase_name: phaseName,
-        milestone_name: milestone.name,
-      }));
+      .map((t) => ({ ...t, phase_name: phaseName, milestone_name: milestone.name }));
     createMutation.mutate(tasks);
   };
 
   return (
-    <div className="border rounded-lg p-4">
-      <div className="flex items-start justify-between mb-2">
-        <div>
-          <h4 className="font-semibold">{milestone.name}</h4>
-          {milestone.description && (
-            <p className="text-sm text-muted-foreground">{milestone.description}</p>
-          )}
-        </div>
-        <Badge variant="outline">{milestone.estimated_effort}</Badge>
+    <div className="border rounded-lg p-3 bg-secondary/30">
+      <div className="flex items-center justify-between mb-2">
+        <span className="text-sm font-medium">{milestone.name}</span>
+        <Badge variant="outline" className="text-xs">{milestone.estimated_effort}</Badge>
       </div>
 
       {milestone.suggested_tasks.length > 0 && (
-        <div className="mt-3 space-y-2">
-          <p className="text-sm font-medium text-muted-foreground">Suggested Tasks:</p>
+        <div className="space-y-1">
           {milestone.suggested_tasks.map((task, tIndex) => (
-            <div
-              key={tIndex}
-              className="flex items-start gap-2 p-2 bg-secondary/50 rounded"
-            >
+            <div key={tIndex} className="flex items-center gap-2 text-sm">
               <Checkbox
                 checked={selectedTasks.has(tIndex)}
                 onCheckedChange={() => toggleTask(tIndex)}
               />
-              <div className="flex-1">
-                <p className="text-sm font-medium">{task.title}</p>
-                {task.description && (
-                  <p className="text-xs text-muted-foreground">{task.description}</p>
-                )}
-                <div className="flex gap-2 mt-1">
-                  <Badge variant="secondary" className="text-xs">
-                    {task.priority}
-                  </Badge>
-                  <Badge variant="outline" className="text-xs">
-                    {task.effort}
-                  </Badge>
-                </div>
-              </div>
+              <span className="flex-1 truncate">{task.title}</span>
+              <Badge variant="secondary" className="text-xs">{task.priority}</Badge>
             </div>
           ))}
 
@@ -822,7 +611,7 @@ function MilestoneItem({
               variant="ai"
               onClick={createSelectedTasks}
               disabled={createMutation.isPending}
-              className="mt-2"
+              className="mt-2 w-full"
             >
               {createMutation.isPending ? (
                 <Loader2 className="h-4 w-4 mr-2 animate-spin" />
@@ -839,15 +628,36 @@ function MilestoneItem({
 }
 
 // =============================================================================
-// Tasks Tab
+// Library Tab - Research + Tasks Combined
 // =============================================================================
 
-function TasksTab({ projectId }: { projectId: number }) {
+function LibraryTab({ projectId, project }: { projectId: number; project: Project }) {
+  const [selectedArtifact, setSelectedArtifact] = useState<ResearchArtifact | null>(null);
+  const [activeSection, setActiveSection] = useState<"research" | "tasks">("research");
+
+  // Fetch roadmap for linking
+  const { data: roadmap } = useQuery({
+    queryKey: ["project-roadmap", projectId],
+    queryFn: () => projectService.getRoadmap(projectId),
+    retry: false,
+  });
+
   // Fetch project tasks
-  const { data: tasks = [], isLoading } = useQuery({
+  const { data: tasks = [], isLoading: tasksLoading } = useQuery({
     queryKey: ["project-tasks", projectId],
     queryFn: () => projectService.getProjectTasks(projectId),
   });
+
+  if (selectedArtifact) {
+    return (
+      <ResearchDetailView
+        projectId={projectId}
+        artifact={selectedArtifact}
+        roadmap={roadmap}
+        onBack={() => setSelectedArtifact(null)}
+      />
+    );
+  }
 
   const priorityColors: Record<string, string> = {
     low: "bg-green-500/10 text-green-600",
@@ -858,67 +668,85 @@ function TasksTab({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold flex items-center gap-2">
-          <CheckSquare className="h-5 w-5 text-accent" />
-          Project Tasks
-        </h2>
-        <p className="text-sm text-muted-foreground">
-          Tasks linked to this project from the roadmap
-        </p>
+      {/* Section Toggle */}
+      <div className="flex gap-2 p-1 bg-secondary rounded-lg w-fit">
+        <button
+          onClick={() => setActiveSection("research")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+            activeSection === "research"
+              ? "bg-background shadow text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          Research
+        </button>
+        <button
+          onClick={() => setActiveSection("tasks")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors ${
+            activeSection === "tasks"
+              ? "bg-background shadow text-foreground"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
+        >
+          <CheckSquare className="h-4 w-4" />
+          Tasks ({tasks.length})
+        </button>
       </div>
 
-      {isLoading ? (
-        <Card>
-          <CardContent className="py-8">
-            <div className="flex justify-center">
-              <Loader2 className="h-8 w-8 animate-spin" />
-            </div>
-          </CardContent>
-        </Card>
-      ) : tasks.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <CheckSquare className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-            <h3 className="font-semibold mb-2">No tasks yet</h3>
-            <p className="text-muted-foreground">
-              Generate a roadmap and create tasks from suggestions
-            </p>
-          </CardContent>
-        </Card>
+      {activeSection === "research" ? (
+        <ResearchLibrary
+          projectId={projectId}
+          onSelectArtifact={setSelectedArtifact}
+        />
       ) : (
-        <div className="space-y-2">
-          {tasks.map((task) => (
-            <Card key={task.id} className="p-4">
-              <div className="flex items-start justify-between">
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    checked={task.status === "completed"}
-                    disabled
-                  />
-                  <div>
-                    <p
-                      className={`font-medium ${
-                        task.status === "completed"
-                          ? "line-through text-muted-foreground"
-                          : ""
-                      }`}
-                    >
-                      {task.title}
-                    </p>
-                    {task.description && (
-                      <p className="text-sm text-muted-foreground mt-1">
-                        {task.description}
-                      </p>
-                    )}
-                  </div>
-                </div>
-                <Badge className={priorityColors[task.priority]}>
-                  {task.priority}
-                </Badge>
-              </div>
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold flex items-center gap-2">
+              <CheckSquare className="h-5 w-5 text-accent" />
+              Project Tasks
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Tasks created from roadmap suggestions
+            </p>
+          </div>
+
+          {tasksLoading ? (
+            <Card>
+              <CardContent className="py-8 flex justify-center">
+                <Loader2 className="h-6 w-6 animate-spin" />
+              </CardContent>
             </Card>
-          ))}
+          ) : tasks.length === 0 ? (
+            <Card>
+              <CardContent className="py-8 text-center">
+                <CheckSquare className="h-10 w-10 text-muted-foreground mx-auto mb-2" />
+                <p className="text-muted-foreground text-sm">
+                  No tasks yet. Create from roadmap suggestions.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-2">
+              {tasks.map((task) => (
+                <Card key={task.id} className="p-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Checkbox checked={task.status === "completed"} disabled />
+                      <span
+                        className={`text-sm ${
+                          task.status === "completed" ? "line-through text-muted-foreground" : ""
+                        }`}
+                      >
+                        {task.title}
+                      </span>
+                    </div>
+                    <Badge className={priorityColors[task.priority]}>{task.priority}</Badge>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

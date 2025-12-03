@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAIOperation } from "@/hooks/useAIOperation";
 import {
   BarChart3,
   Calendar,
@@ -76,8 +77,10 @@ export function InsightsPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Generate weekly summary mutation
-  const generateSummaryMutation = useMutation({
+  // Generate weekly summary mutation - uses global AI loading indicator
+  const generateSummaryMutation = useAIOperation({
+    type: "generate-summary",
+    message: "Generating weekly summary...",
     mutationFn: () => aiService.generateWeeklySummary(weekStartStr),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["weeklySummary", weekStartStr] });

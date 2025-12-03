@@ -1,48 +1,14 @@
-import { Clock, Zap, Battery, BatteryLow } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import type { TimeBlock } from "@/services/aiService";
 import { cn } from "@/lib/utils";
+import { ENERGY_CONFIG } from "@/lib/constants";
+import { formatTime } from "@/lib/dateUtils";
 
 interface TimeBlockDisplayProps {
   timeBlocks: TimeBlock[];
   className?: string;
-}
-
-const energyConfig = {
-  high: {
-    icon: Zap,
-    color: "text-yellow-500",
-    bgColor: "bg-yellow-50",
-    borderColor: "border-yellow-200",
-    label: "High Energy",
-  },
-  medium: {
-    icon: Battery,
-    color: "text-blue-500",
-    bgColor: "bg-blue-50",
-    borderColor: "border-blue-200",
-    label: "Medium Energy",
-  },
-  low: {
-    icon: BatteryLow,
-    color: "text-gray-500",
-    bgColor: "bg-gray-50",
-    borderColor: "border-gray-200",
-    label: "Low Energy",
-  },
-};
-
-function formatTime(timeStr: string) {
-  try {
-    const [hours, minutes] = timeStr.split(":");
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? "PM" : "AM";
-    const hour12 = hour % 12 || 12;
-    return `${hour12}:${minutes} ${ampm}`;
-  } catch {
-    return timeStr;
-  }
 }
 
 export function TimeBlockDisplay({ timeBlocks, className }: TimeBlockDisplayProps) {
@@ -57,7 +23,7 @@ export function TimeBlockDisplay({ timeBlocks, className }: TimeBlockDisplayProp
   return (
     <div className={cn("space-y-2", className)}>
       {timeBlocks.map((block, index) => {
-        const energy = energyConfig[block.energy_level] || energyConfig.medium;
+        const energy = ENERGY_CONFIG[block.energy_level] || ENERGY_CONFIG.medium;
         const EnergyIcon = energy.icon;
 
         // Handle both API formats: 'start'/'end' (from API) and 'start_time'/'end_time' (type definition)

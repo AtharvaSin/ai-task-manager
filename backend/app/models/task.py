@@ -33,6 +33,16 @@ class TaskPriority(str, enum.Enum):
     URGENT = "urgent"
 
 
+class TaskSource(str, enum.Enum):
+    """Task source enumeration - tracks how the task was created."""
+
+    MANUAL = "manual"           # Created via form/UI
+    AI_PARSED = "ai_parsed"     # Created via SmartTaskInput AI parsing
+    CHAT_COMMAND = "chat_command"  # Created via project chat NL command
+    ROADMAP = "roadmap"         # Created from roadmap suggestions
+    GOOGLE_SYNC = "google_sync" # Synced from Google Tasks
+
+
 class Task(Base):
     """Task model for storing user tasks."""
 
@@ -61,6 +71,9 @@ class Task(Base):
     )
     priority: Mapped[TaskPriority] = mapped_column(
         Enum(TaskPriority), default=TaskPriority.MEDIUM, nullable=False
+    )
+    source: Mapped[TaskSource] = mapped_column(
+        Enum(TaskSource), default=TaskSource.MANUAL, nullable=False
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

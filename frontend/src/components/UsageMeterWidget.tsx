@@ -2,7 +2,7 @@ import * as React from "react";
 import { Zap, Crown, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { useSubscriptionStore } from "@/stores/subscriptionStore";
+import { useSubscriptionStore } from "@/store/subscriptionStore";
 import { FREE_TIER_LIMITS, type FeatureKey } from "@/components/FeatureGate";
 
 interface UsageMeterWidgetProps {

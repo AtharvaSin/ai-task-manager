@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { Layout } from "@/components/Layout";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AILoadingIndicator } from "@/components/ai/AILoadingIndicator";
 import {
   DashboardPage,
   TasksPage,
@@ -20,6 +21,7 @@ import {
   OnboardingPage,
   MarketingPage,
 } from "@/pages";
+import { TestAILoadingPage } from "@/pages/TestAILoadingPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +43,7 @@ const router = createBrowserRouter([
   { path: "/login", element: <LoginPage /> },
   { path: "/register", element: <RegisterPage /> },
   { path: "/onboarding", element: <OnboardingPage /> },
+  { path: "/test-ai-loading", element: <TestAILoadingPage /> },
   // Protected routes - App dashboard
   {
     path: "/app",
@@ -78,6 +81,7 @@ function App() {
           richColors
           closeButton
         />
+        <AILoadingIndicator position="bottom-left" />
       </AuthProvider>
     </QueryClientProvider>
   );

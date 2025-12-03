@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { TimeBlockDisplay } from "./TimeBlockDisplay";
 import type { DailyPlan } from "@/services/aiService";
 import { cn } from "@/lib/utils";
+import { formatDateLong } from "@/lib/dateUtils";
 
 interface DailyPlanCardProps {
   plan: DailyPlan;
@@ -22,19 +23,6 @@ interface DailyPlanCardProps {
 export function DailyPlanCard({ plan, className }: DailyPlanCardProps) {
   const [showTimeBlocks, setShowTimeBlocks] = useState(true);
   const [showBreaks, setShowBreaks] = useState(false);
-
-  const formatDate = (dateStr: string) => {
-    try {
-      const date = new Date(dateStr);
-      return date.toLocaleDateString(undefined, {
-        weekday: "long",
-        month: "long",
-        day: "numeric",
-      });
-    } catch {
-      return dateStr;
-    }
-  };
 
   const focusAreas = plan.focus_areas
     ? plan.focus_areas.split(",").map((s) => s.trim()).filter(Boolean)
@@ -47,7 +35,7 @@ export function DailyPlanCard({ plan, className }: DailyPlanCardProps) {
           <div className="flex items-center gap-2">
             <Calendar className="h-5 w-5 text-accent" />
             <div>
-              <CardTitle className="text-lg">{formatDate(plan.plan_date)}</CardTitle>
+              <CardTitle className="text-lg">{formatDateLong(plan.plan_date)}</CardTitle>
               <CardDescription>Your AI-generated daily plan</CardDescription>
             </div>
           </div>

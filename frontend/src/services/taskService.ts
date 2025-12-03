@@ -2,6 +2,7 @@ import api from "./api";
 
 export type TaskStatus = "todo" | "in_progress" | "completed" | "cancelled";
 export type TaskPriority = "low" | "medium" | "high" | "urgent";
+export type TaskSource = "manual" | "ai_parsed" | "chat_command" | "roadmap" | "google_sync";
 
 export interface Task {
   id: number;
@@ -10,8 +11,17 @@ export interface Task {
   due_date: string | null;
   status: TaskStatus;
   priority: TaskPriority;
+  source: TaskSource;
+  project_id: number | null;
+  roadmap_phase: string | null;
+  roadmap_milestone: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface TaskWithProject extends Task {
+  project_name: string | null;
+  project_color: string | null;
 }
 
 export interface TaskCreate {
@@ -20,6 +30,8 @@ export interface TaskCreate {
   due_date?: string | null;
   status?: TaskStatus;
   priority?: TaskPriority;
+  source?: TaskSource;
+  project_id?: number | null;
 }
 
 export interface TaskUpdate {

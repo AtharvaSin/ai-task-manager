@@ -2,13 +2,17 @@
 # Auto-sync feature enabled
 # Zephyr v0.5.0 - AI Productivity Platform
 
+import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
-from app.routers import health, tasks, meetings, journals, ai, google_auth, google_sync, auth, usage, projects
+from app.routers import health, tasks, meetings, journals, ai, google_auth, google_sync, auth, usage, projects, custom_plan
+
+logger = logging.getLogger(__name__)
 
 settings = get_settings()
 
@@ -42,6 +46,30 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Global exception handler to ensure CORS headers are always present
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Handle uncaught exceptions with proper CORS headers."""
+    logger.error(f"Unhandled exception: {exc}", exc_info=True)
+
+    # Get the origin from the request
+    origin = request.headers.get("origin", "")
+
+    # Build response with CORS headers
+    response = JSONResponse(
+        status_code=500,
+        content={"detail": f"Internal server error: {str(exc)}"},
+    )
+
+    # Add CORS headers if origin is allowed
+    if origin in settings.cors_origins_list:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+
+    return response
+
+
 # Include routers
 app.include_router(health.router, tags=["Health"])
 app.include_router(health.router, prefix="/api/v1", tags=["Health"])
@@ -55,6 +83,7 @@ app.include_router(meetings.router, prefix="/api/v1", tags=["Meetings"])
 app.include_router(journals.router, prefix="/api/v1", tags=["Journals"])
 app.include_router(projects.router, prefix="/api/v1", tags=["Projects"])
 app.include_router(ai.router, prefix="/api/v1", tags=["AI"])
+app.include_router(custom_plan.router, prefix="/api/v1", tags=["Custom Plan Builder"])
 
 # Google Integration routes
 app.include_router(google_auth.router, prefix="/api/v1", tags=["Google Authentication"])

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAIOperation, useCustomPlanBuilder } from "@/hooks";
 import {
   Calendar,
   ChevronLeft,
@@ -7,6 +8,7 @@ import {
   Loader2,
   Sparkles,
   Settings,
+  Wand2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +24,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { DailyPlanCard } from "@/components/ai/DailyPlanCard";
+import { CustomPlanDrawer } from "@/components/planner/CustomPlanBuilder";
 import { aiService, type DailyPlanPreferences } from "@/services/aiService";
 
 function formatDateISO(date: Date) {
@@ -48,6 +51,9 @@ export function PlannerPage() {
     preferred_break_duration: 15,
   });
 
+  // Custom Plan Builder hook
+  const { openWizard } = useCustomPlanBuilder();
+
   const dateStr = formatDateISO(selectedDate);
 
   // Fetch existing plan
@@ -62,8 +68,10 @@ export function PlannerPage() {
     staleTime: 5 * 60 * 1000,
   });
 
-  // Generate plan mutation
-  const generateMutation = useMutation({
+  // Generate plan mutation - uses global AI loading indicator
+  const generateMutation = useAIOperation({
+    type: "generate-plan",
+    message: "Generating daily plan...",
     mutationFn: () => aiService.generateDailyPlan(dateStr, preferences),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["dailyPlan", dateStr] });
@@ -229,11 +237,20 @@ export function PlannerPage() {
             <Calendar className="h-12 w-12 mx-auto text-muted-foreground mb-2" />
             <CardTitle>No Plan for This Day</CardTitle>
             <CardDescription>
-              Generate an AI-powered daily plan based on your tasks and preferences
+              Create a personalized daily plan with AI-powered suggestions
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex justify-center pb-6">
+          <CardContent className="flex flex-col sm:flex-row items-center justify-center gap-3 pb-6">
             <Button
+              onClick={() => openWizard(dateStr)}
+              className="bg-ai hover:bg-ai/90 text-white"
+            >
+              <Wand2 className="h-4 w-4 mr-2" />
+              Build Custom Plan
+            </Button>
+            <span className="text-muted-foreground text-sm">or</span>
+            <Button
+              variant="outline"
               onClick={() => generateMutation.mutate()}
               disabled={generateMutation.isPending}
             >
@@ -242,7 +259,7 @@ export function PlannerPage() {
               ) : (
                 <Sparkles className="h-4 w-4 mr-2" />
               )}
-              Generate Daily Plan
+              Quick Generate
             </Button>
           </CardContent>
         </Card>
@@ -250,9 +267,17 @@ export function PlannerPage() {
 
       {!planLoading && hasPlan && (
         <div className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
             <Button
               variant="outline"
+              size="sm"
+              onClick={() => openWizard(dateStr)}
+            >
+              <Wand2 className="h-4 w-4 mr-2" />
+              Build New Plan
+            </Button>
+            <Button
+              variant="ghost"
               size="sm"
               onClick={() => generateMutation.mutate()}
               disabled={generateMutation.isPending}
@@ -262,7 +287,7 @@ export function PlannerPage() {
               ) : (
                 <Sparkles className="h-4 w-4 mr-2" />
               )}
-              Regenerate Plan
+              Quick Regenerate
             </Button>
           </div>
           <DailyPlanCard plan={existingPlan} />
@@ -280,6 +305,9 @@ export function PlannerPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Custom Plan Builder Drawer */}
+      <CustomPlanDrawer planDate={dateStr} />
     </div>
   );
 }
